@@ -244,6 +244,7 @@ html[dir=ltr] .quote-paper{direction:ltr}
       <div class="hdr-title">نظام إدارة المعايرة</div>
       <div id="hdr-sub" class="hdr-sub">ARABCAPS — 2026</div>
       <div id="sync-status" style="font-size:9px;color:var(--text3)">⏳ جاري الاتصال...</div>
+      <div id="pending-bar" class="hidden" style="display:inline-block;margin-top:2px;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;background:#FFF3E0;color:#E65100;border:1px solid #FFB74D"></div>
       <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.7 — رفع Word</div>
     </div>
     <div class="hdr-actions">
@@ -4707,6 +4708,85 @@ function shareKhazna() { sharePrint('khazna-print', khCurrentTitle); }
 init();
 </script>
 
+<script>
+// ===================== OFFLINE SUPPORT (service worker + write queue + pending bar) =====================
+(function () {
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW register failed', e)); });
+  }
+  const KEY = 'arabcaps_pending_ops';
+  let ops = {};
+  try { ops = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { ops = {}; }
+  const saveOps = () => { try { localStorage.setItem(KEY, JSON.stringify(ops)); } catch (e) {} };
+  const nowOnline = () => navigator.onLine !== false;
+  const ready = () => canWrite() && fbConnected;
+
+  function enqueue(path, val) { // val === null -> remove
+    if (val === null) Object.keys(ops).forEach(k => { if (k.indexOf(path + '/') === 0) delete ops[k]; });
+    ops[path] = { v: val };
+    saveOps(); updateBar();
+  }
+  // Wrap each non-instrument sync helper: when offline (or not signed in yet) queue the write instead of dropping it.
+  function wrap(name, toOp) {
+    const orig = window[name];
+    if (typeof orig !== 'function') return;
+    window[name] = function () {
+      if (writable() && !ready()) { const o = toOp.apply(null, arguments); if (o) { enqueue(o[0], o[1]); return; } }
+      return orig.apply(this, arguments);
+    };
+  }
+  wrap('syncFaultyItem', inst => inst ? ['faulty/' + inst.id, clean(inst)] : null);
+  wrap('removeFaultyRemote', id => ['faulty/' + id, null]);
+  wrap('syncPhotos', id => { const arr = normPhoto(state.photos[id]); return ['photos/' + id, arr.some(Boolean) ? arr : null]; });
+  wrap('syncSettings', () => ['settings', publicSettings()]);
+  wrap('syncNextId', () => ['nextId', state.nextId]);
+  wrap('syncArchiveYear', yr => ['archive/' + yr, state.archive[yr] ? clean(state.archive[yr]) : null]);
+  wrap('removeArchiveYear', yr => ['archive/' + yr, null]);
+  wrap('syncPrintHistoryItem', e => e ? ['printHistory/' + e.id, clean(e)] : null);
+  wrap('clearPrintHistoryRemote', () => ['printHistory', null]);
+  wrap('syncPriceType', t => t ? ['priceList/' + t.id, clean(t)] : null);
+  wrap('removePriceTypeRemote', id => ['priceList/' + id, null]);
+
+  let flushingOps = false;
+  async function flushOps() {
+    if (flushingOps || !ready()) return;
+    const keys = Object.keys(ops); if (!keys.length) return;
+    flushingOps = true;
+    try {
+      for (const k of keys) {
+        const o = ops[k]; if (!o) continue;
+        const ref = fbRef.child(k);
+        await (o.v === null ? ref.remove() : ref.set(o.v));
+        if (ops[k] === o) delete ops[k];
+        saveOps(); updateBar();
+      }
+    } catch (e) { console.warn('queued write failed, will retry', e); }
+    finally { flushingOps = false; updateBar(); }
+  }
+
+  function count() { return Object.keys(ops).length + Object.keys(typeof pendingInst === 'object' ? pendingInst : {}).length; }
+  function updateBar() {
+    const el = document.getElementById('pending-bar'); if (!el) return;
+    const n = count(), off = !nowOnline();
+    const num = n.toLocaleString('ar-EG');
+    let txt = '';
+    if (off) txt = n ? 'بدون إنترنت — ' + num + ' عمليات في الانتظار' : 'بدون إنترنت';
+    else if (n) txt = '⏳ جاري المزامنة — ' + num + ' عمليات في الانتظار';
+    el.textContent = txt;
+    el.classList.toggle('hidden', !txt);
+    el.style.display = txt ? 'inline-block' : 'none';
+  }
+  function tick() {
+    if (ready()) { if (typeof pendingInst === 'object' && Object.keys(pendingInst).length) flushPendingInst(); flushOps(); }
+    updateBar();
+  }
+  window.addEventListener('online', () => setTimeout(tick, 1500));
+  window.addEventListener('offline', updateBar);
+  setInterval(tick, 3000);
+  updateBar();
+  window.__pendingCount = count;
+})();
+</script>
 <script>
 // ===================== LANGUAGE (AR / EN) =====================
 // Translates only the interface. Device data (names, sections, locations, codes) is never touched.
