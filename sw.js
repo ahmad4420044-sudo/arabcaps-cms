@@ -1,5 +1,5 @@
 // ARABCAPS offline cache. Bump VERSION to force clients to refresh the cached libraries.
-const VERSION = 'arabcaps-v1';
+const VERSION = 'arabcaps-v2';
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js',
@@ -14,6 +14,7 @@ self.addEventListener('install', e => {
     const c = await caches.open(VERSION);
     await c.add(new Request('./', { cache: 'reload' })).catch(() => {});
     await c.add(new Request('./index.html', { cache: 'reload' })).catch(() => {});
+    for (const f of ['./manifest.json']) { await c.add(new Request(f, { cache: 'reload' })).catch(() => {}); }
     await Promise.all(LIBS.map(u => c.add(new Request(u, { mode: 'cors' })).catch(() => fetch(u, { mode: 'no-cors' }).then(r => c.put(u, r)).catch(() => {}))));
     self.skipWaiting();
   })());

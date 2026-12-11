@@ -6,6 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="theme-color" content="#2196F3"/>
 <title>ARABCAPS — نظام إدارة المعايرة</title>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="data:image/png;base64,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"/>
+<meta name="mobile-web-app-capable" content="yes"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -115,6 +118,11 @@ tr:hover td{background:#FAFBFC}
 .b-due{background:var(--warning-light);color:var(--warning-dark)}
 .b-late{background:var(--danger-light);color:var(--danger-dark)}
 .b-faulty{background:var(--purple-light);color:var(--purple-dark)}
+.open-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--danger);flex:0 0 auto;margin-top:4px;box-shadow:0 0 0 2px var(--danger-light)}
+.quote-tbl.hist-tbl{table-layout:fixed;width:100%;direction:rtl;font-size:10px}
+.quote-tbl.hist-tbl th,.quote-tbl.hist-tbl td{padding:4px 3px;text-align:center;word-break:break-word;line-height:1.5;white-space:normal}
+.quote-tbl.hist-tbl th{font-size:9px;background:#E3F2FD}
+.quote-tbl.hist-tbl td.ltr{direction:ltr;white-space:nowrap;font-size:9px}
 /* BUTTONS */
 .btn{padding:7px 12px;border-radius:9px;border:1.5px solid var(--border);background:var(--card);cursor:pointer;font-size:12px;font-weight:500;font-family:inherit;color:var(--text);display:inline-flex;align-items:center;gap:4px;transition:.15s}
 .btn:hover{background:var(--bg)}
@@ -245,7 +253,7 @@ html[dir=ltr] .quote-paper{direction:ltr}
       <div id="hdr-sub" class="hdr-sub">ARABCAPS — 2026</div>
       <div id="sync-status" style="font-size:9px;color:var(--text3)">⏳ جاري الاتصال...</div>
       <div id="pending-bar" class="hidden" style="display:inline-block;margin-top:2px;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;background:#FFF3E0;color:#E65100;border:1px solid #FFB74D"></div>
-      <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.7 — رفع Word</div>
+      <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.8 — تنفيذ الشهر وتاريخ الخطاب</div>
     </div>
     <div class="hdr-actions">
       <button class="icon-btn" id="lang-btn" onclick="toggleLang()" title="Language"><span class="em">🌐</span><span class="ib-label" id="lang-label">EN</span></button>
@@ -1952,16 +1960,13 @@ function initFromRawData() {
 function autoMarkPastMonths() {
   const now = new Date(); const cm = now.getMonth()+1; const cy = now.getFullYear();
   const changedInsts = [];
+  // Nothing is executed when the calendar month ends any more. This only keeps the wording right
+  // (late / due / pending); a month's devices become executed only when he presses "تنفيذ الشهر كله".
   state.instruments.forEach(inst => {
-    if (inst.year === cy && inst.month < cm && inst.status !== 'done') {
-      inst.status = 'done';
-      if (!inst.executedDate) inst.executedDate = `${cy}-${String(inst.month).padStart(2,'0')}-01`;
-      changedInsts.push(inst);
-    }
-    if (inst.year === cy && inst.month === cm && inst.status === 'pending') {
-      inst.status = 'due';
-      changedInsts.push(inst);
-    }
+    if (inst.year !== cy) return;
+    if (inst.status === 'done' || inst.status === 'faulty') return;
+    const want = inst.month < cm ? 'late' : inst.month === cm ? 'due' : 'pending';
+    if (inst.status !== want) { inst.status = want; changedInsts.push(inst); }
   });
   if (changedInsts.length) {
     persistLocalOnly();
@@ -2224,7 +2229,7 @@ function renderDashboard() {
     const fillClr = isDone?'var(--success)':isLate?'var(--danger)':isCur?'var(--primary)':'var(--primary)';
     months12 += `<div class="month-card ${cls}" onclick="selMonth(${m})">
       <div class="month-name">${MONTHS_AR[m]}</div>
-      <div class="month-prog">${md}/${mi.length}</div>
+      <div class="month-prog">${md}/${mi.length}${mi.length && md<mi.length ? ' 🔴' : ''}</div>
       <div class="month-bar"><div class="month-fill" style="width:${mp}%;background:${fillClr}"></div></div>
     </div>`;
   }
@@ -2306,8 +2311,13 @@ function renderMonthly() {
       <tr>
         <td style="color:var(--text3);width:28px">${idx+1}</td>
         <td>
-          <div style="font-weight:500;font-size:12px">${inst.item}</div>
-          <div style="font-size:10px;color:var(--text3)">${inst.location}</div>
+          <div style="display:flex;gap:5px;align-items:flex-start">
+            ${inst.status!=='done'?'<span class="open-dot" title="الجهاز لسه متنفذش"></span>':''}
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:500;font-size:12px">${inst.item}</div>
+              <div style="font-size:10px;color:var(--text3)">${inst.location}</div>
+            </div>
+          </div>
         </td>
         <td class="code-cell">${inst.code}</td>
         <td><span class="badge ${STATUS_CFG[inst.status]?.cls||'b-pending'}">${STATUS_CFG[inst.status]?.label||inst.status}</span></td>
@@ -2357,9 +2367,13 @@ function renderMonthly() {
         <div>
           <div style="font-size:14px;font-weight:700">${MONTHS_AR[m]} ${cy}</div>
           <div style="font-size:11px;color:var(--text2)">${mInsts.length} جهاز — ${done} تم · ${mInsts.length-done} متبقي</div>
+          ${mInsts.length-done>0
+            ? `<div style="font-size:11px;color:var(--danger-dark);font-weight:700;margin-top:3px">🔴 ${mInsts.length-done} جهاز لسه متنفذش</div>`
+            : `<div style="font-size:11px;color:var(--success-dark);font-weight:700;margin-top:3px">✅ الشهر كله منفذ</div>`}
         </div>
         ${!isManager?`<div style="display:flex;gap:5px;flex-wrap:wrap">
           <button class="btn btn-success btn-sm" onclick="markMonthDone(${m})">✅ تنفيذ الشهر كله</button>
+          <button class="btn btn-sm" onclick="openMonthBatch(${m})" title="تنفيذ أجهزة محددة">⚙️</button>
           <button class="btn btn-primary btn-sm" onclick="openAddInst(${m})">+ جهاز</button>
           <button class="btn btn-sm" onclick="openView('transfer')">🔄 ترحيل</button>
         </div>`:''}
@@ -2387,12 +2401,34 @@ function markDone(id, date) {
   saveToStorage(); syncInstrument(inst); renderMonthly(); toast('✅ تم التحديث');
 }
 
+// One press: every device of the month is executed at once. Nothing executes a month on its own any more.
 function markMonthDone(m) {
+  if (state.isManager) return;
+  const cy = state.settings.currentYear;
+  const list = state.instruments.filter(i=>i.month===m && i.year===cy && i.status!=='faulty');
+  if (!list.length) { toast('لا توجد أجهزة في ' + MONTHS_AR[m]); return; }
+  const notDone = list.filter(i=>i.status!=='done').length;
+  if (!notDone) { toast('✅ كل أجهزة ' + MONTHS_AR[m] + ' منفذة بالفعل'); return; }
+  const today = todayISO();
+  if (!confirm(`تنفيذ كل أجهزة ${MONTHS_AR[m]} ${cy} بتاريخ ${today}؟\n${notDone} جهاز هيبقى منفذ.`)) return;
+  const changed = [];
+  list.forEach(inst => {
+    if (inst.status === 'done') return;
+    inst.status = 'done';
+    if (!inst.executedDate) inst.executedDate = today;
+    changed.push(inst);
+  });
+  saveToStorage(); syncInstruments(changed); renderMonthly();
+  toast(`✅ تم تنفيذ ${changed.length} جهاز في ${MONTHS_AR[m]}`);
+}
+
+// The selection dialog: execute only some of the month's devices.
+function openMonthBatch(m) {
   const cy = state.settings.currentYear;
   const mInsts = state.instruments.filter(i=>i.month===m && i.year===cy && i.status!=='faulty');
   const done = mInsts.filter(i=>i.status==='done').length;
   const pending = mInsts.filter(i=>i.status!=='done').length;
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayISO();
 
   let itemsHtml = mInsts.map(inst=>`
     <div class="transfer-item ${inst.status==='done'?'sel':''}" id="bm-${inst.id}" onclick="toggleBatchMark(${inst.id})">
@@ -2682,6 +2718,62 @@ function saveNewInst() {
   renderMonthly(); toast('✅ تم إضافة الجهاز');
 }
 
+// ========== DEVICE HISTORY CARD ==========
+// The same physical device can appear in several months and in the archive. Its card is one row per year.
+function _devKey(inst) {
+  const code = String(inst.code || '').trim().toLowerCase();
+  if (code) return 'c:' + code;
+  return 'n:' + String(inst.section || '').trim().toLowerCase() + '|' + String(inst.item || '').trim().toLowerCase();
+}
+function deviceHistoryRows(inst) {
+  const key = _devKey(inst);
+  const years = {};
+  const add = (rec, year, month) => {
+    const y = String(year || '');
+    if (!y) return;
+    if (!years[y]) years[y] = { year: y, months: [], exec: [], certNo: '', certCount: 0 };
+    const row = years[y];
+    const mo = parseInt(month);
+    if (mo && row.months.indexOf(mo) === -1) row.months.push(mo);
+    if (rec.executedDate && row.exec.indexOf(rec.executedDate) === -1) row.exec.push(rec.executedDate);
+    if (!row.certNo && rec.certNo) row.certNo = rec.certNo;
+    const ph = normPhoto(state.photos && state.photos[rec.id]).filter(Boolean).length;
+    if (ph > row.certCount) row.certCount = ph;
+  };
+  state.instruments.forEach(o => { if (_devKey(o) === key) add(o, o.year || state.settings.currentYear, o.month); });
+  Object.keys(state.archive || {}).forEach(yr => {
+    const monthsObj = state.archive[yr] || {};
+    Object.keys(monthsObj).forEach(mk => (monthsObj[mk] || []).forEach(o => { if (_devKey(o) === key) add(o, yr, mk); }));
+  });
+  return Object.values(years).sort((a, b) => (parseInt(b.year) || 0) - (parseInt(a.year) || 0));
+}
+function buildDeviceHistoryCard(inst) {
+  const rows = deviceHistoryRows(inst);
+  const company = state.settings.calCompany || '';
+  const companyName = state.settings.companyName || 'ARABCAPS';
+  const head = `<div style="text-align:center;margin-bottom:8px">
+      <div style="font-size:14px;font-weight:700;color:#1565C0">${kEsc(companyName)}</div>
+      <div style="font-size:13px;font-weight:700;margin-top:4px">كارت تاريخ الجهاز</div>
+    </div>
+    <table class="quote-tbl" style="direction:rtl;table-layout:fixed;font-size:10px"><colgroup><col style="width:32%"/><col style="width:68%"/></colgroup><tbody>
+      <tr><td style="text-align:right;font-weight:600">الجهاز</td><td style="text-align:right;word-break:break-word">${kEsc(inst.item)}</td></tr>
+      <tr><td style="text-align:right;font-weight:600">الكود</td><td style="text-align:right;direction:ltr;word-break:break-all">${kEsc(inst.code || '—')}</td></tr>
+      <tr><td style="text-align:right;font-weight:600">القسم</td><td style="text-align:right;word-break:break-word">${kEsc(inst.section || '—')}</td></tr>
+      <tr><td style="text-align:right;font-weight:600">الموقع</td><td style="text-align:right;word-break:break-word">${kEsc(inst.location || '—')}</td></tr>
+      ${inst.serial ? `<tr><td style="text-align:right;font-weight:600">السيريال</td><td style="text-align:right;direction:ltr">${kEsc(inst.serial)}</td></tr>` : ''}
+    </tbody></table>`;
+  if (!rows.length) return head + '<p style="text-align:center;color:#888;font-size:12px">لا يوجد سجل للجهاز</p>';
+  const body = rows.map(r => {
+    const months = r.months.slice().sort((a, b) => a - b).map(mo => MONTHS_AR[mo]).join('، ') || '—';
+    const exec = r.exec.length ? r.exec.slice().sort()[r.exec.length - 1] : '—';
+    return `<tr><td>${kEsc(r.year)}</td><td>${months}</td><td>${kEsc(company || '—')}</td>
+      <td class="ltr">${kEsc(r.certNo || '—')}</td><td class="ltr">${kEsc(exec)}</td><td>${r.certCount}</td></tr>`;
+  }).join('');
+  return head + `<table class="quote-tbl hist-tbl">
+      <colgroup><col style="width:11%"/><col style="width:17%"/><col style="width:28%"/><col style="width:16%"/><col style="width:18%"/><col style="width:10%"/></colgroup>
+      <thead><tr><th>السنة</th><th>شهر المعايرة</th><th>شركة / معمل المعايرة</th><th>رقم الشهادة</th><th>تاريخ التنفيذ</th><th>صور الشهادة</th></tr></thead><tbody>${body}</tbody></table>`;
+}
+
 function openInstModal(id) {
   const inst = state.instruments.find(i=>i.id===id);
   if (!inst) return;
@@ -2735,12 +2827,23 @@ function openInstModal(id) {
       <input class="form-input" id="ei-serial" value="${inst.serial||''}" placeholder="اتركه فارغاً إذا غير موجود" style="direction:ltr"/>
     </div>
     <div class="form-group">
+      <label class="form-label">رقم الشهادة (إن وُجد)</label>
+      <input class="form-input" id="ei-certno" value="${kEsc(inst.certNo||'')}" placeholder="اتركه فارغاً إذا لسه مجاتش" style="direction:ltr"/>
+    </div>
+    <div class="form-group">
       <label class="form-label">نوع الجهاز (لحساب سعر المعايرة)</label>
       <select class="form-select" id="ei-type">${typeOptionsHtml(inst.typeId||'')}</select>
     </div>
     <div class="form-group">
       <label class="form-label">ملاحظات</label>
       <input class="form-input" id="ei-notes" value="${inst.notes||''}"/>
+    </div>
+    <div style="margin:4px 0 12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px">
+        <div class="form-label" style="margin:0">📜 سجل الجهاز</div>
+        <button class="btn btn-xs" onclick="downloadPrintPdf('dev-history','سجل الجهاز')">⬇️ تصدير PDF</button>
+      </div>
+      <div id="dev-history" class="quote-paper" style="padding:12px">${buildDeviceHistoryCard(inst)}</div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-danger" style="margin-left:auto" onclick="deleteInst(${id})">🗑 حذف</button>
@@ -2768,6 +2871,8 @@ function saveEditInst(id) {
   inst.executedDate = document.getElementById('ei-date').value;
   inst.notes = document.getElementById('ei-notes').value.trim();
   inst.serial = document.getElementById('ei-serial').value.trim();
+  inst.certNo = document.getElementById('ei-certno').value.trim();
+  if (!inst.certNo) delete inst.certNo;
   { const tv = document.getElementById('ei-type').value; if (tv) inst.typeId = tv; else delete inst.typeId; }
   // Same device can exist as several records (other months / repeats): apply identity edits to all of them
   const identityChanged = inst.item!==old.item || inst.section!==old.section || (inst.code||'')!==old.code ||
@@ -3138,6 +3243,32 @@ function addNewYear() {
   openView('dashboard'); toast(`✅ تم إضافة سنة ${newYear}`);
 }
 
+// ========== DOCUMENT DATES ==========
+// Every letter / price offer carries a date he sets before printing or exporting; it defaults to today.
+let docDates = {};
+function todayISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function docDateValue(inputId, key) {
+  const el = document.getElementById(inputId);
+  if (el && el.value) docDates[key] = el.value;
+  return docDates[key] || todayISO();
+}
+function docDateInput(inputId, key, onchange) {
+  const v = docDates[key] || todayISO();
+  return `<input type="date" class="form-input" id="${inputId}" value="${v}" onchange="docDates.${key}=this.value;${onchange || ''}"/>`;
+}
+function fmtDocDate(iso) {
+  const loc = (window.getLang && getLang() === 'en') ? 'en-GB' : 'ar-EG';
+  if (!iso) return new Date().toLocaleDateString(loc);
+  const p = String(iso).split('-');
+  if (p.length !== 3) return iso;
+  const d = new Date(parseInt(p[0]), parseInt(p[1]) - 1, parseInt(p[2]));
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(loc);
+}
+
 // ========== QUOTE ==========
 
 // ========== SIGNATURE BLOCK: calibration officer (left) + QA deputy head (right) ==========
@@ -3176,6 +3307,10 @@ function renderQuote() {
         <label class="form-label">الشهر المطلوب</label>
         <select class="form-select" id="q-month" onchange="previewQuote()">${monthOpts}</select>
       </div>
+      <div class="form-group">
+        <label class="form-label">تاريخ الخطاب</label>
+        ${docDateInput('q-date','quote','previewQuote()')}
+      </div>
       <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">
         <button class="btn btn-primary" onclick="previewQuote()">👁 معاينة</button>
         <button class="btn" onclick="printQuote()">🖨️ طباعة</button>
@@ -3201,7 +3336,7 @@ function previewQuote() {
   saveToStorage(); syncSettings();
   const cy = state.settings.currentYear;
   const mInsts = state.instruments.filter(i=>i.month===month && i.year===cy);
-  const today = new Date().toLocaleDateString(window.getLang&&getLang()==='en'?'en-GB':'ar-EG');
+  const today = fmtDocDate(docDateValue('q-date','quote'));
   const companyName = state.settings.companyName || 'ARABCAPS';
 
   const qSections = [...new Set(mInsts.map(i=>i.section))];
@@ -3302,7 +3437,8 @@ function buildInstructionDoc() {
   const monLabel = instFilter.month === 'all' ? 'كل الشهور' : MONTHS_AR[parseInt(instFilter.month)];
   let html = `<div style="text-align:center;margin-bottom:6px"><div style="font-size:16px;font-weight:700;color:#1565C0">${companyName}</div>
     <div style="font-size:13px;font-weight:700;margin-top:4px">التعليمة — خطة المعايرة ${cy}</div>
-    <div style="font-size:11px;color:#555">${monLabel} — ${stLabel} — إجمالي ${list.length} جهاز</div></div>`;
+    <div style="font-size:11px;color:#555">${monLabel} — ${stLabel} — إجمالي ${list.length} جهاز</div>
+    <div style="font-size:11px;color:#555">التاريخ: ${fmtDocDate(docDateValue('ins-date','instruction'))}</div></div>`;
   if (!list.length) return html + '<p style="text-align:center;color:#888">لا توجد أجهزة مطابقة للفلتر</p>';
   months.forEach(m => {
     const mInsts = list.filter(i => i.month === m);
@@ -3332,6 +3468,8 @@ function renderInstruction() {
         <select class="form-select" onchange="instFilter.month=this.value;renderInstruction()">${monthOpts}</select></div>
       <div class="form-group"><label class="form-label">الحالة</label>
         <select class="form-select" onchange="instFilter.status=this.value;renderInstruction()">${statusOpts}</select></div>
+      <div class="form-group"><label class="form-label">تاريخ التعليمة</label>
+        ${docDateInput('ins-date','instruction','renderInstruction()')}</div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
       <button class="btn" onclick="printInstruction()">🖨️ طباعة</button>
@@ -3715,6 +3853,10 @@ function renderMissingCerts() {
         <label class="form-label">الشهر</label>
         <select class="form-select" id="mc-month" onchange="previewMissingCerts()">${monthOpts}</select>
       </div>
+      <div class="form-group">
+        <label class="form-label">تاريخ الخطاب</label>
+        ${docDateInput('mc-date','missingcerts','previewMissingCerts()')}
+      </div>
       <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">
         <button class="btn btn-primary" onclick="previewMissingCerts()">👁 معاينة</button>
         <button class="btn" onclick="printMissingCerts()">🖨️ طباعة</button>
@@ -3740,7 +3882,7 @@ function previewMissingCerts() {
   saveToStorage(); syncSettings();
   const cy = state.settings.currentYear;
   const companyName = state.settings.companyName || 'ARABCAPS';
-  const today = new Date().toLocaleDateString(window.getLang&&getLang()==='en'?'en-GB':'ar-EG');
+  const today = fmtDocDate(docDateValue('mc-date','missingcerts'));
 
   let pool = state.instruments.filter(i=>i.year===cy && i.status==='done');
   if (monthSel !== 'all') pool = pool.filter(i=>i.month===parseInt(monthSel));
@@ -4369,6 +4511,7 @@ const DEFAULT_TYPES = [
   { id:'t_pump', name:'Dosing Pump', keys:['dosing pump'] }
 ];
 let khCurrentTitle = '';
+let khCurrentBuild = null;
 let pricesSeeding = false;
 
 function kEsc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -4523,7 +4666,7 @@ function renderKhaznaPrices() {
     <div class="card" style="padding:0">
       <div style="padding:12px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
         <div style="font-size:13px;font-weight:600">سعر معايرة الجهاز الواحد حسب النوع</div>
-        ${canEdit ? '<button class="btn btn-xs btn-primary" onclick="openTypeModal(\'\')">+ نوع</button>' : ''}
+        ${canEdit ? `<button class="btn btn-xs" onclick="openPriceImport()">📥 استيراد الأسعار من ملف</button><button class="btn btn-xs btn-primary" onclick="openTypeModal('')">+ نوع</button>` : ''}
       </div>
       ${list.map(t => {
         const n = counts[t.id] || 0;
@@ -4554,6 +4697,140 @@ function setKhaznaDiscount(val) {
   const n = parseFloat(String(val).replace(',', '.'));
   state.settings.khaznaDiscount = (isNaN(n) || n < 0) ? 0 : Math.min(n, 100);
   persistLocalOnly(); syncSettings(); renderKhaznaSummary();
+}
+
+// ----- prices per device type: import his price file (Excel, CSV or Word table) -----
+let priceImportRows = null;
+function _normName(x) { return String(x || '').toLowerCase().replace(/[\s\u0640]+/g, ' ').replace(/[()]/g, '').trim(); }
+function _toAsciiDigits(s) {
+  return String(s == null ? '' : s)
+    .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0));
+}
+// "1,500" / "١٥٠" / "150,50" / "1.500,00 ج.م" -> number, or null when there is no usable price
+function parseMoney(raw) {
+  let s = _toAsciiDigits(raw).trim();
+  if (!s) return null;
+  s = s.replace(/\u066C/g, ',').replace(/\u066B/g, '.');
+  s = s.replace(/[^\d.,\-]/g, '');
+  if (!s) return null;
+  if (s.charAt(0) === '-') return null;
+  s = s.replace(/-/g, '').replace(/^[.,]+/, '').replace(/[.,]+$/, '');
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');        // thousands: 1,500 / 12,345.50
+  else if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); // 1.500,00
+  else if (s.indexOf(',') !== -1 && s.indexOf('.') === -1) s = s.replace(',', '.'); // decimal comma: 150,50
+  else s = s.replace(/,/g, '');
+  const n = parseFloat(s);
+  if (isNaN(n) || n < 0) return null;
+  return Math.round(n * 100) / 100;
+}
+function openPriceImport() {
+  if (state.isManager) return;
+  priceImportRows = null;
+  showModal(`
+    <div class="modal-title">📥 استيراد أسعار الأنواع من ملف</div>
+    <div style="font-size:11px;color:var(--text2);line-height:1.9;margin-bottom:8px">
+      ملف <b>Excel</b> أو <b>CSV</b> أو <b>Word (.docx)</b>. في الوورد هقرأ أول جدول في الملف.<br/>
+      أول صف عناوين، وبعده عمودين: <b>اسم النوع</b> و<b>سعر معايرة الجهاز الواحد بالجنيه</b>.<br/>
+      اسم النوع لازم يكون زي اللي في القايمة (أو جزء منه)، وهتشوف المطابقة قبل التطبيق.
+    </div>
+    <input type="file" class="form-input" id="price-import-file" accept=".csv,.xlsx,.xls,.docx" onchange="readPriceFile(this)"/>
+    <div id="price-import-preview"></div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal()">إغلاق</button></div>`);
+}
+function parsePriceRows(rows) {
+  const types = priceTypes();
+  const out = [];
+  (rows || []).forEach((r, i) => {
+    if (!r || !r.length) return;
+    const rawName = r[0], rawPrice = r[1];
+    const name = _toAsciiDigits(String(rawName == null ? '' : rawName)).replace(/\s+/g, ' ').trim();
+    if (!name) return;
+    const price = parseMoney(rawPrice);
+    if (i === 0 && price === null) return; // header row
+    const nn = _normName(name);
+    let t = types.find(x => _normName(x.name) === nn) || types.find(x => _normName(x.id) === nn);
+    if (!t) t = types.find(x => { const tn = _normName(x.name); return tn && nn && (tn.indexOf(nn) !== -1 || nn.indexOf(tn) !== -1); });
+    out.push({ name: name, price: price, type: t || null });
+  });
+  return out;
+}
+// first table of a .docx, as rows of cell texts
+async function _docxFirstTableRows(buf) {
+  const xml = await _docxXml(buf);
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const tbl = doc.getElementsByTagNameNS(W, 'tbl')[0];
+  if (!tbl) return null;
+  const rows = Array.from(tbl.getElementsByTagNameNS(W, 'tr')).map(tr =>
+    Array.from(tr.getElementsByTagNameNS(W, 'tc')).map(tc =>
+      Array.from(tc.getElementsByTagNameNS(W, 't')).map(t => t.textContent).join('').replace(/\s+/g, ' ').trim()));
+  return rows.filter(r => r.some(c => c !== ''));
+}
+function renderPriceImportMessage(msg) {
+  const box = document.getElementById('price-import-preview'); if (!box) return;
+  box.innerHTML = `<div style="font-size:12px;color:var(--danger-dark);background:var(--danger-light);border:1px solid var(--danger);border-radius:8px;padding:8px 10px;margin-top:8px;line-height:1.9">${kEsc(msg)}</div>`;
+}
+function readPriceFile(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const nm = String(f.name || '').toLowerCase();
+  const isCsv = /\.csv$/.test(nm), isDocx = /\.docx$/.test(nm), isDoc = /\.doc$/.test(nm);
+  priceImportRows = null;
+  if (isDoc) { renderPriceImportMessage('ملف وورد القديم (.doc) مش مدعوم. احفظه Word جديد (.docx) أو إكسل وحاول تاني.'); return; }
+  const reader = new FileReader();
+  reader.onload = async ev => {
+    try {
+      let rows;
+      if (isDocx) {
+        rows = await _docxFirstTableRows(ev.target.result);
+        if (!rows || !rows.length) { renderPriceImportMessage('ملف الوورد ده مفيهوش جدول. حط الأسعار في جدول جواه: عمودين — الأول اسم النوع والتاني السعر.'); return; }
+      } else {
+        if (typeof XLSX === 'undefined') { renderPriceImportMessage('تعذر تحميل أداة قراءة الملفات — تأكد من الاتصال بالإنترنت وحاول تاني.'); return; }
+        const wb = isCsv ? XLSX.read(String(ev.target.result), { type: 'string' }) : XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        if (!ws) { renderPriceImportMessage('الملف فاضي — مفيش صفحة فيها بيانات.'); return; }
+        rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, blankrows: false });
+      }
+      priceImportRows = parsePriceRows(rows);
+      renderPriceImportPreview();
+    } catch (e) {
+      console.error(e); priceImportRows = null;
+      renderPriceImportMessage('مش قادر أقرأ الملف ده — تأكد إنه Word (.docx) أو إكسل أو CSV سليم وحاول تاني.');
+    }
+  };
+  if (isCsv) reader.readAsText(f, 'utf-8'); else reader.readAsArrayBuffer(f);
+}
+function renderPriceImportPreview() {
+  const box = document.getElementById('price-import-preview'); if (!box) return;
+  const rows = priceImportRows || [];
+  if (!rows.length) { box.innerHTML = '<div style="font-size:12px;color:var(--danger);margin-top:8px">لم يتم العثور على بيانات صحيحة في الملف</div>'; return; }
+  const ok = rows.filter(r => r.type && r.price !== null);
+  box.innerHTML = `
+    <div style="font-size:11px;color:var(--text2);margin:8px 0 4px">${rows.length} صف — ${ok.length} جاهز للتطبيق</div>
+    <div style="max-height:38vh;overflow:auto">
+      <table class="quote-tbl" style="direction:rtl"><thead><tr><th>النوع في الملف</th><th>السعر</th><th>الحالة</th></tr></thead><tbody>
+      ${rows.map(r => `<tr>
+        <td style="text-align:right">${kEsc(r.name)}</td>
+        <td>${r.price === null ? '—' : fmtMoney(r.price)}</td>
+        <td style="text-align:right;color:${(r.type && r.price !== null) ? 'var(--success-dark)' : 'var(--danger-dark)'}">${r.price === null ? 'سعر غير صالح' : !r.type ? 'النوع غير موجود' : 'مطابق: ' + kEsc(r.type.name)}</td>
+      </tr>`).join('')}
+      </tbody></table>
+    </div>
+    <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:8px">
+      <button class="btn btn-primary" ${ok.length ? '' : 'disabled'} onclick="applyPriceImport()">💾 تطبيق ${ok.length} سعر</button>
+    </div>`;
+}
+function applyPriceImport() {
+  if (state.isManager) return;
+  const rows = (priceImportRows || []).filter(r => r.type && r.price !== null);
+  if (!rows.length) return;
+  rows.forEach(r => {
+    const t = (state.priceList || []).find(x => x.id === r.type.id);
+    if (!t) return;
+    t.price = r.price; syncPriceType(t);
+  });
+  persistLocalOnly(); closeModal(); renderKhazna(); toast(`✅ تم تحديث ${rows.length} سعر`);
 }
 
 function openTypeModal(id) {
@@ -4622,7 +4899,7 @@ function assignType(instId, typeId) {
 function khazDocHeader(title, intro) {
   const companyName = state.settings.companyName || 'ARABCAPS';
   const calCompany = state.settings.calCompany || '';
-  const today = new Date().toLocaleDateString(window.getLang&&getLang()==='en'?'en-GB':'ar-EG');
+  const today = fmtDocDate(docDates.khazna || todayISO());
   return `
     <div style="text-align:center;margin-bottom:10px"><div style="font-size:16px;font-weight:700;color:#1565C0">${kEsc(companyName)}</div></div>
     <div style="font-size:12px;margin-bottom:8px">التاريخ: ${today}</div>
@@ -4681,11 +4958,16 @@ function buildKhaznaYearDoc() {
     `<table class="quote-tbl"><thead><tr><th>الشهر</th><th>عدد الأجهزة</th><th>المبلغ (جنيه)</th></tr></thead><tbody>${rows}</tbody></table>` +
     khazDocTotals(gross, 'إجمالي السنة') + khazDocFooter();
 }
-function showKhazDoc(title, html) {
+function showKhazDoc(title, build) {
   khCurrentTitle = title;
+  khCurrentBuild = typeof build === 'function' ? build : () => build;
   showModal(`
     <div class="modal-title">💰 ${kEsc(title)}</div>
-    <div id="khazna-print" class="quote-paper">${html}</div>
+    <div class="form-group no-print">
+      <label class="form-label">تاريخ الخطاب</label>
+      <input type="date" class="form-input" id="kh-date" value="${docDates.khazna || todayISO()}" onchange="docDates.khazna=this.value;refreshKhazDoc()"/>
+    </div>
+    <div id="khazna-print" class="quote-paper">${khCurrentBuild()}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
       <button class="btn btn-primary btn-sm" onclick="printKhazna()">🖨️ طباعة</button>
       <button class="btn btn-sm" onclick="pdfKhazna()">⬇️ تحميل PDF</button>
@@ -4694,8 +4976,12 @@ function showKhazDoc(title, html) {
     </div>
     <div class="modal-footer"><button class="btn btn-block" onclick="closeModal()">إغلاق</button></div>`);
 }
-function openKhaznaMonth(m) { showKhazDoc(`بيان تكلفة معايرة ${MONTHS_AR[m]} ${state.settings.currentYear}`, buildKhaznaDoc(m)); }
-function openKhaznaYear() { showKhazDoc(`ملخص تكلفة المعايرة ${state.settings.currentYear}`, buildKhaznaYearDoc()); }
+function refreshKhazDoc() {
+  const el = document.getElementById('khazna-print');
+  if (el && khCurrentBuild) el.innerHTML = khCurrentBuild();
+}
+function openKhaznaMonth(m) { showKhazDoc(`بيان تكلفة معايرة ${MONTHS_AR[m]} ${state.settings.currentYear}`, () => buildKhaznaDoc(m)); }
+function openKhaznaYear() { showKhazDoc(`ملخص تكلفة المعايرة ${state.settings.currentYear}`, () => buildKhaznaYearDoc()); }
 function printKhazna() {
   const content = document.getElementById('khazna-print'); if (!content) return;
   savePrintHistory(khCurrentTitle, content.innerHTML);
