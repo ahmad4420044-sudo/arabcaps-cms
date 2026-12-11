@@ -253,7 +253,7 @@ html[dir=ltr] .quote-paper{direction:ltr}
       <div id="hdr-sub" class="hdr-sub">ARABCAPS — 2026</div>
       <div id="sync-status" style="font-size:9px;color:var(--text3)">⏳ جاري الاتصال...</div>
       <div id="pending-bar" class="hidden" style="display:inline-block;margin-top:2px;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;background:#FFF3E0;color:#E65100;border:1px solid #FFB74D"></div>
-      <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.8 — تنفيذ الشهر وتاريخ الخطاب</div>
+      <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.9 — شعار الشركة في كل الملفات</div>
     </div>
     <div class="hdr-actions">
       <button class="icon-btn" id="lang-btn" onclick="toggleLang()" title="Language"><span class="em">🌐</span><span class="ib-label" id="lang-label">EN</span></button>
@@ -2106,6 +2106,7 @@ async function doLogin() {
 }
 
 function applyBranding() {
+  logoDims(state.settings.companyLogo);
   const nameEl = document.getElementById('hdr-sub');
   if (nameEl) nameEl.textContent = `${state.settings.companyName||'ARABCAPS'} — ${state.settings.currentYear}`;
   const logoEl = document.getElementById('hdr-logo');
@@ -2751,10 +2752,7 @@ function buildDeviceHistoryCard(inst) {
   const rows = deviceHistoryRows(inst);
   const company = state.settings.calCompany || '';
   const companyName = state.settings.companyName || 'ARABCAPS';
-  const head = `<div style="text-align:center;margin-bottom:8px">
-      <div style="font-size:14px;font-weight:700;color:#1565C0">${kEsc(companyName)}</div>
-      <div style="font-size:13px;font-weight:700;margin-top:4px">كارت تاريخ الجهاز</div>
-    </div>
+  const head = docLetterhead(companyName, `<div style="font-size:13px;font-weight:700;margin-top:4px">كارت تاريخ الجهاز</div>`, 40) + `
     <table class="quote-tbl" style="direction:rtl;table-layout:fixed;font-size:10px"><colgroup><col style="width:32%"/><col style="width:68%"/></colgroup><tbody>
       <tr><td style="text-align:right;font-weight:600">الجهاز</td><td style="text-align:right;word-break:break-word">${kEsc(inst.item)}</td></tr>
       <tr><td style="text-align:right;font-weight:600">الكود</td><td style="text-align:right;direction:ltr;word-break:break-all">${kEsc(inst.code || '—')}</td></tr>
@@ -2939,14 +2937,16 @@ function renderPhotosModal(id, itemName) {
   `);
 }
 
-function compressImage(dataUrl, maxW, q) {
+function compressImage(dataUrl, maxW, q, whiteBg) {
   return new Promise(res => {
     const img = new Image();
     img.onload = () => {
       const sc = Math.min(1, maxW / img.width);
       const cv = document.createElement('canvas');
       cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
-      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      const ctx = cv.getContext('2d');
+      if (whiteBg) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); } // a transparent PNG would come out black in JPEG
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
       res(cv.toDataURL('image/jpeg', q));
     };
     img.onerror = () => res(dataUrl);
@@ -3323,6 +3323,59 @@ function renderQuote() {
   `;
 }
 
+// ========== COMPANY LOGO ON EVERY DOCUMENT ==========
+// The logo is uploaded once (Settings → بيانات الشركة). Every document the program produces starts
+// with it: price quote, certificates request, instruction, treasury statement and device card.
+let logoSize = { src: '', w: 0, h: 0 };
+function logoDims(src) { // natural size of the logo, measured once — the Word export needs it before the image decodes
+  if (!src) return null;
+  if (logoSize.src === src && logoSize.w) return logoSize;
+  const im = new Image();
+  im.onload = () => { logoSize = { src: src, w: im.naturalWidth, h: im.naturalHeight }; };
+  im.src = src;
+  return (logoSize.src === src && logoSize.w) ? logoSize : null;
+}
+function dataUrlImageSize(src) { // width/height read straight from the image header — correct even before the <img> has decoded
+  const m = /^data:image\/(png|jpe?g|gif);base64,([A-Za-z0-9+\/=\s]+)$/i.exec(src || '');
+  if (!m) return null;
+  let bin;
+  try { bin = atob(m[2].replace(/\s+/g, '')); } catch (e) { return null; }
+  const b = i => bin.charCodeAt(i);
+  const kind = m[1].toLowerCase();
+  if (kind === 'png') {
+    if (bin.length < 24 || b(0) !== 0x89 || b(1) !== 0x50) return null;
+    const be32 = o => ((b(o) << 24) | (b(o + 1) << 16) | (b(o + 2) << 8) | b(o + 3)) >>> 0;
+    return { w: be32(16), h: be32(20) };
+  }
+  if (kind === 'gif') {
+    if (bin.length < 10) return null;
+    return { w: b(6) | (b(7) << 8), h: b(8) | (b(9) << 8) };
+  }
+  let i = 2;
+  while (i < bin.length - 9) {
+    if (b(i) !== 0xFF) { i++; continue; }
+    const mk = b(i + 1);
+    if (mk >= 0xC0 && mk <= 0xCF && mk !== 0xC4 && mk !== 0xC8 && mk !== 0xCC) return { w: (b(i + 7) << 8) | b(i + 8), h: (b(i + 5) << 8) | b(i + 6) };
+    const len = (b(i + 2) << 8) | b(i + 3);
+    if (len < 2) return null;
+    i += 2 + len;
+  }
+  return null;
+}
+function docLogoHtml(maxH) {
+  const src = state.settings.companyLogo;
+  if (!src) return '';
+  const h = maxH || 56;
+  return `<img src="${src}" alt="" style="display:block;margin:0 auto 6px;max-height:${h}px;max-width:${h * 3}px;width:auto;height:auto"/>`;
+}
+function docLetterhead(companyName, extraHtml, logoH) {
+  return `<div style="text-align:center;margin-bottom:10px">
+      ${docLogoHtml(logoH)}
+      <div style="font-size:16px;font-weight:700;color:#1565C0">${kEsc(companyName)}</div>
+      ${extraHtml || ''}
+    </div>`;
+}
+
 function previewQuote() {
   const company = document.getElementById('q-company').value.trim() || 'شركة المعايرة';
   const officer = document.getElementById('q-officer').value.trim();
@@ -3357,9 +3410,7 @@ function previewQuote() {
 
   document.getElementById('quote-preview').innerHTML = `
     <div class="quote-paper" id="quote-print">
-      <div style="text-align:center;margin-bottom:10px">
-        <div style="font-size:16px;font-weight:700;color:#1565C0">${companyName}</div>
-      </div>
+      ${docLetterhead(companyName)}
       <div style="font-size:12px;margin-bottom:8px">التاريخ: ${today}</div>
       <div style="font-size:13px;font-weight:600;margin-bottom:10px">السادة / ${company}</div>
       <div style="font-size:12px;margin-bottom:14px;text-align:center">تحية طيبة وبعد،،،</div>
@@ -3417,7 +3468,7 @@ function printCurrentView() {
   const clone = el.cloneNode(true);
   clone.querySelectorAll('.no-print,button,.btn,.icon-btn,select,input').forEach(n => n.remove());
   const companyName = state.settings.companyName || 'ARABCAPS';
-  openPrintWindow(`<div style="text-align:center;font-size:16px;font-weight:700;color:#1565C0;margin-bottom:8px">${companyName}</div>` + clone.innerHTML, companyName);
+  openPrintWindow(docLetterhead(companyName) + clone.innerHTML, companyName);
 }
 
 // ========== INSTRUCTION VIEW ==========
@@ -3435,10 +3486,10 @@ function buildInstructionDoc() {
   const months = [...new Set(list.map(i => i.month))].sort((a, b) => a - b);
   const stLabel = instFilter.status === 'all' ? 'كل الحالات' : instFilter.status === 'notdone' ? 'غير المنفذ' : (STATUS_CFG[instFilter.status] || {}).label;
   const monLabel = instFilter.month === 'all' ? 'كل الشهور' : MONTHS_AR[parseInt(instFilter.month)];
-  let html = `<div style="text-align:center;margin-bottom:6px"><div style="font-size:16px;font-weight:700;color:#1565C0">${companyName}</div>
+  let html = docLetterhead(companyName, `
     <div style="font-size:13px;font-weight:700;margin-top:4px">التعليمة — خطة المعايرة ${cy}</div>
     <div style="font-size:11px;color:#555">${monLabel} — ${stLabel} — إجمالي ${list.length} جهاز</div>
-    <div style="font-size:11px;color:#555">التاريخ: ${fmtDocDate(docDateValue('ins-date','instruction'))}</div></div>`;
+    <div style="font-size:11px;color:#555">التاريخ: ${fmtDocDate(docDateValue('ins-date','instruction'))}</div>`);
   if (!list.length) return html + '<p style="text-align:center;color:#888">لا توجد أجهزة مطابقة للفلتر</p>';
   months.forEach(m => {
     const mInsts = list.filter(i => i.month === m);
@@ -3916,9 +3967,7 @@ function previewMissingCerts() {
 
   document.getElementById('missingcerts-preview').innerHTML = `
     <div class="quote-paper" id="missingcerts-print">
-      <div style="text-align:center;margin-bottom:10px">
-        <div style="font-size:16px;font-weight:700;color:#1565C0">${companyName}</div>
-      </div>
+      ${docLetterhead(companyName)}
       <div style="font-size:12px;margin-bottom:8px">التاريخ: ${today}</div>
       <div style="font-size:13px;font-weight:600;margin-bottom:10px">السادة / ${company}</div>
       <div style="font-size:12px;margin-bottom:14px;text-align:center">تحية طيبة وبعد،،،</div>
@@ -3956,6 +4005,7 @@ function showCompanySettings() {
         <button class="btn btn-sm" onclick="uploadCompanyLogo()">📷 اختيار صورة</button>
         ${state.settings.companyLogo?'<button class="btn btn-sm btn-danger" onclick="removeCompanyLogo()">🗑 حذف</button>':''}
       </div>
+      <div style="font-size:10px;color:var(--text3);margin-top:6px;line-height:1.7">الشعار بيظهر فوق كل الملفات: عرض السعر، طلب الشهادات، التعليمة، بيان الخزنة، وكارت الجهاز. يفضل صورة واضحة بخلفية بيضاء.</div>
     </div>
     <div style="border-top:1px solid var(--border);margin:14px 0;padding-top:12px">
       <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:8px">🔥 إعدادات Firebase (اختياري)</div>
@@ -3980,7 +4030,7 @@ function uploadCompanyLogo() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = async ev => {
-      state.settings.companyLogo = await compressImage(ev.target.result, 300, 0.8);
+      state.settings.companyLogo = await compressImage(ev.target.result, 600, 0.85, true);
       saveToStorage(); syncSettings();
       applyBranding();
       showCompanySettings();
@@ -4233,6 +4283,41 @@ function pdfSafeClone(el) {
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
   const hex = rgb => { const m = String(rgb).match(/\d+/g); if (!m) return '000000'; return m.slice(0, 3).map(n => (+n).toString(16).padStart(2, '0')).join('').toUpperCase(); };
 
+  // ---- pictures (the company logo) inside the .docx ----
+  const EMU_PX = 9525; // 1 CSS px at 96dpi
+  let media = [];
+  function imgData(img) {
+    const src = img.getAttribute('src') || '';
+    const m = /^data:image\/(png|jpe?g|gif);base64,([A-Za-z0-9+\/=\s]+)$/i.exec(src);
+    if (!m) return null;
+    const ext = m[1].toLowerCase() === 'jpg' ? 'jpeg' : m[1].toLowerCase();
+    let bytes;
+    try { const bin = atob(m[2].replace(/\s+/g, '')); bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); }
+    catch (e) { return null; }
+    return { ext, bytes, src };
+  }
+  function mediaFor(img) {
+    const d = imgData(img);
+    if (!d) return null;
+    const hit = media.find(x => x.src === d.src);
+    if (hit) return hit;
+    const n = media.length + 1;
+    const rec = { id: 'rIdImg' + n, name: 'media/image' + n + '.' + d.ext, ext: d.ext, src: d.src, bytes: d.bytes };
+    media.push(rec);
+    return rec;
+  }
+  function imgRunXml(img) {
+    const rec = mediaFor(img);
+    if (!rec) return '';
+    let w = img.offsetWidth || img.naturalWidth || 0, h = img.offsetHeight || img.naturalHeight || 0;
+    if (!w || !h) { const d = logoDims(img.getAttribute('src')) || dataUrlImageSize(img.getAttribute('src')); if (d) { w = d.w; h = d.h; } }
+    if (!w || !h) return '';
+    const sc = Math.min(1, 307 / w, 86 / h); // stay inside the letterhead
+    const cx = Math.max(1, Math.round(w * sc * EMU_PX)), cy = Math.max(1, Math.round(h * sc * EMU_PX));
+    const id = rec.id.replace(/\D/g, '');
+    return `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${id}" name="Logo${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Logo${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rec.id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  }
+
   function physAlign(cs) {
     let a = cs.textAlign, rtl = cs.direction === 'rtl';
     if (a === 'start') a = rtl ? 'right' : 'left';
@@ -4257,6 +4342,7 @@ function pdfSafeClone(el) {
       out.push({ text: t, st: { b: parseInt(cs.fontWeight, 10) >= 600 || cs.fontWeight === 'bold', color: hex(cs.color), sz: Math.max(14, Math.round(parseFloat(cs.fontSize) * 1.5)) } });
     } else if (node.nodeType === 1) {
       if (node.nodeName === 'BR') { out.push({ br: true }); return; }
+      if (node.nodeName === 'IMG') { out.push({ img: node }); return; }
       if (node.nodeName === 'SCRIPT' || node.nodeName === 'STYLE') return;
       node.childNodes.forEach(c => collectRuns(c, out));
     }
@@ -4266,10 +4352,10 @@ function pdfSafeClone(el) {
     const runs = []; nodes.forEach(n => collectRuns(n, runs));
     // trim leading/trailing spaces and collapse duplicates across runs
     let prevSpace = true;
-    runs.forEach(r => { if (r.br) { prevSpace = true; return; } if (prevSpace && r.text[0] === ' ') r.text = r.text.slice(1); prevSpace = r.text.endsWith(' '); });
-    for (let i = runs.length - 1; i >= 0; i--) { if (runs[i].br) continue; runs[i].text = runs[i].text.replace(/ $/, ''); if (runs[i].text) break; }
+    runs.forEach(r => { if (r.img || r.br) { prevSpace = true; return; } if (prevSpace && r.text[0] === ' ') r.text = r.text.slice(1); prevSpace = r.text.endsWith(' '); });
+    for (let i = runs.length - 1; i >= 0; i--) { if (runs[i].img || runs[i].br) continue; runs[i].text = runs[i].text.replace(/ $/, ''); if (runs[i].text) break; }
     const plain = runs.map(r => r.text || '').join('');
-    if (!plain.trim() && !runs.some(r => r.br)) return '';
+    if (!plain.trim() && !runs.some(r => r.br) && !runs.some(r => r.img)) return '';
     const cs = getComputedStyle(styleEl);
     const align = opts.align || physAlign(cs);
     const hasAr = AR_RE.test(plain);
@@ -4281,7 +4367,7 @@ function pdfSafeClone(el) {
     const mb = Math.min(300, Math.max(0, Math.round((parseFloat(cs.marginBottom) || 0) * 15)));
     const mt = Math.min(300, Math.max(0, Math.round((parseFloat(cs.marginTop) || 0) * 15)));
     const sp = opts.tight ? '<w:spacing w:before="20" w:after="20"/>' : `<w:spacing w:before="${mt}" w:after="${Math.max(mb, 40)}"/>`;
-    const body = runs.map(r => r.br ? '<w:r><w:br/></w:r>' : runXml(r.text, r.st)).join('');
+    const body = runs.map(r => r.img ? imgRunXml(r.img) : (r.br ? '<w:r><w:br/></w:r>' : runXml(r.text, r.st))).join('');
     return `<w:p><w:pPr>${opts.keepNext ? '<w:keepNext/>' : ''}${bidi ? '<w:bidi/>' : ''}${sp}${jc}</w:pPr>${body}</w:p>`;
   }
   function hasBlockChild(el) { return Array.from(el.children).some(c => BLOCK[c.nodeName]); }
@@ -4349,7 +4435,7 @@ function pdfSafeClone(el) {
     const enc = new TextEncoder(); const chunks = []; const central = []; let offset = 0;
     const u16 = v => [v & 255, (v >> 8) & 255], u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255];
     files.forEach(f => {
-      const name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+      const name = enc.encode(f.name), data = (f.data instanceof Uint8Array) ? f.data : enc.encode(f.data), crc = crc32(data);
       const head = new Uint8Array([0x50, 0x4B, 3, 4, 20, 0, 0, 8, 0, 0, 0, 0, 0x21, 0, ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), 0, 0]);
       chunks.push(head, name, data);
       central.push(new Uint8Array([0x50, 0x4B, 1, 2, 20, 0, 20, 0, 0, 8, 0, 0, 0, 0, 0x21, 0, ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...u32(offset)]), name);
@@ -4361,20 +4447,22 @@ function pdfSafeClone(el) {
   }
 
   window.buildDocxBlob = function (el) {
+    media = [];
     const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
     const body = blocksXml(el, {});
     const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>`;
     const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial" w:eastAsia="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-US" w:bidi="ar-EG"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`;
-    const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`;
+    const imgCt = Array.from(new Set(media.map(m => m.ext))).map(ext => `<Default Extension="${ext}" ContentType="image/${ext}"/>`).join('');
+    const ct = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${imgCt}<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`;
     const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
-    const drels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+    const drels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${media.map(m => `<Relationship Id="${m.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${m.name}"/>`).join('')}</Relationships>`;
     return zip([
       { name: '[Content_Types].xml', data: ct },
       { name: '_rels/.rels', data: rels },
       { name: 'word/document.xml', data: doc },
       { name: 'word/styles.xml', data: styles },
       { name: 'word/_rels/document.xml.rels', data: drels },
-    ]);
+    ].concat(media.map(m => ({ name: 'word/' + m.name, data: m.bytes }))));
   };
 })();
 
@@ -4431,13 +4519,20 @@ async function sharePrint(elId, title) {
   }
 }
 
+const HIST_LOGO = '__COMPANY_LOGO__'; // the logo is stored once in settings, not once per history entry
+function histContent(html) {
+  if (!html || html.indexOf(HIST_LOGO) === -1) return html;
+  const logo = state.settings.companyLogo;
+  return logo ? html.split(HIST_LOGO).join(logo) : html.replace(/<img[^>]*__COMPANY_LOGO__[^>]*>/g, '');
+}
 function savePrintHistory(title, htmlContent) {
   if (!state.printHistory) state.printHistory = [];
+  const logo = state.settings.companyLogo;
   const entry = {
     id: Date.now(),
     title: title,
     date: new Date().toLocaleString(window.getLang&&getLang()==='en'?'en-GB':'ar-EG'),
-    content: htmlContent
+    content: (logo && htmlContent) ? String(htmlContent).split(logo).join(HIST_LOGO) : htmlContent
   };
   state.printHistory.unshift(entry);
   if (state.printHistory.length > 50) state.printHistory = state.printHistory.slice(0,50);
@@ -4476,7 +4571,7 @@ function viewHistoryItem(id) {
   showModal(`
     <div class="modal-title">🗂️ ${item.title}</div>
     <div style="font-size:11px;color:var(--text3);margin-bottom:10px">${item.date}</div>
-    <div class="quote-paper">${item.content}</div>
+    <div class="quote-paper">${histContent(item.content)}</div>
     <div class="modal-footer">
       <button class="btn btn-block" onclick="closeModal()">إغلاق</button>
     </div>
@@ -4901,7 +4996,7 @@ function khazDocHeader(title, intro) {
   const calCompany = state.settings.calCompany || '';
   const today = fmtDocDate(docDates.khazna || todayISO());
   return `
-    <div style="text-align:center;margin-bottom:10px"><div style="font-size:16px;font-weight:700;color:#1565C0">${kEsc(companyName)}</div></div>
+    ${docLetterhead(companyName)}
     <div style="font-size:12px;margin-bottom:8px">التاريخ: ${today}</div>
     ${calCompany ? `<div style="font-size:13px;font-weight:600;margin-bottom:10px">السادة / ${kEsc(calCompany)}</div>` : ''}
     <div style="font-size:12px;margin-bottom:14px;text-align:center">تحية طيبة وبعد،،،</div>
