@@ -2990,26 +2990,10 @@ let transferTo = null;
 
 function renderTransfer() {
   const months = Array.from({length:12},(_,i)=>i+1);
-  const cy = state.settings.currentYear;
-  let fromOpts = months.map(m=>`<option value="${m}" ${m===state.currentMonth?'selected':''}>${MONTHS_AR[m]}</option>`).join('');
+  const _selFrom = transferFrom || state.currentMonth; // the month he picked in "من شهر" stays selected
+  let fromOpts = months.map(m=>`<option value="${m}" ${m===_selFrom?'selected':''}>${MONTHS_AR[m]}</option>`).join('');
   const _selTo = transferTo || (state.currentMonth%12)+1;
   let toOpts = months.map(m=>`<option value="${m}" ${m===_selTo?'selected':''}>${MONTHS_AR[m]}</option>`).join('');
-
-  const fromMonth = transferFrom || state.currentMonth;
-  const mInsts = state.instruments.filter(i=>i.month===fromMonth && i.year===cy && i.status!=='done');
-  // keep only selections that still exist in this month's list
-  transferSelected = new Set([...transferSelected].filter(id => mInsts.some(i => i.id === id)));
-
-  let listHtml = mInsts.length===0
-    ? '<div class="empty-state"><div class="empty-icon">✅</div><div class="empty-text">لا توجد أجهزة غير منفذة في هذا الشهر</div></div>'
-    : mInsts.map(inst=>`
-      <div class="transfer-item ${transferSelected.has(inst.id)?'sel':''}" id="tr-${inst.id}" onclick="toggleTransfer(${inst.id})">
-        <div class="t-check">${transferSelected.has(inst.id)?'✓':''}</div>
-        <div style="flex:1">
-          <div style="font-size:12px;font-weight:500">${inst.item}</div>
-          <div style="font-size:10px;color:var(--text3)">${inst.section} — ${inst.code}</div>
-        </div>
-      </div>`).join('');
 
   document.getElementById('view-transfer').innerHTML = `
     <div class="card">
@@ -3017,7 +3001,7 @@ function renderTransfer() {
       <div class="form-grid" style="margin-bottom:10px">
         <div class="form-group">
           <label class="form-label">من شهر</label>
-          <select class="form-select" id="tr-from" onchange="transferFrom=parseInt(this.value);transferSelected=new Set();renderTransfer()">${fromOpts}</select>
+          <select class="form-select" id="tr-from" onchange="setTransferFrom(this.value)">${fromOpts}</select>
         </div>
         <div class="form-group">
           <label class="form-label">إلى شهر</label>
@@ -3027,15 +3011,51 @@ function renderTransfer() {
       <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
         <button class="btn btn-sm" onclick="openDuplicates()">🔍 المتكرر</button>
         <button class="btn btn-sm btn-primary" onclick="selectAllTransfer()">تحديد الكل</button>
-        <button class="btn btn-sm" onclick="transferSelected=new Set();renderTransfer()">إلغاء التحديد</button>
+        <button class="btn btn-sm" onclick="transferSelected=new Set();renderTransferList()">إلغاء التحديد</button>
       </div>
-      <div style="font-size:11px;color:var(--text2);margin-bottom:6px">الأجهزة غير المنفذة في ${MONTHS_AR[fromMonth]} (${mInsts.length})</div>
-      <div class="transfer-list">${listHtml}</div>
+      <div id="tr-caption" style="font-size:11px;color:var(--text2);margin-bottom:6px"></div>
+      <div class="transfer-list" id="tr-list"></div>
       <div class="modal-footer" style="border:none;padding-top:10px">
-        <button class="btn btn-warning btn-block" onclick="doTransfer()">🔄 ترحيل المحدد (${transferSelected.size})</button>
+        <button class="btn btn-warning btn-block" id="tr-go" onclick="doTransfer()"></button>
       </div>
     </div>
   `;
+  renderTransferList();
+}
+
+function transferMonthItems() { // the devices of the chosen source month that still need rolling over
+  const cy = state.settings.currentYear;
+  const fromMonth = transferFrom || state.currentMonth;
+  return state.instruments.filter(i=>i.month===fromMonth && i.year===cy && i.status!=='done');
+}
+
+function setTransferFrom(v) { // picking a month re-rendered the whole view from state.currentMonth, so the picker jumped back and the month looked rejected
+  transferFrom = parseInt(v) || null;
+  transferSelected = new Set();
+  renderTransferList();
+}
+
+function renderTransferList() { // redraws the list only, so the two month selects are never replaced while he is tapping them
+  const mInsts = transferMonthItems();
+  const fromMonth = transferFrom || state.currentMonth;
+  // keep only selections that still exist in this month's list
+  transferSelected = new Set([...transferSelected].filter(id => mInsts.some(i => i.id === id)));
+  const listHtml = mInsts.length===0
+    ? '<div class="empty-state"><div class="empty-icon">✅</div><div class="empty-text">لا توجد أجهزة غير منفذة في هذا الشهر</div></div>'
+    : mInsts.map(inst=>`
+      <div class="transfer-item ${transferSelected.has(inst.id)?'sel':''}" id="tr-${inst.id}" onclick="toggleTransfer(${inst.id})">
+        <div class="t-check">${transferSelected.has(inst.id)?'✓':''}</div>
+        <div style="flex:1">
+          <div style="font-size:12px;font-weight:500">${inst.item}</div>
+          <div style="font-size:10px;color:var(--text3)">${inst.section} — ${inst.code}</div>
+        </div>
+      </div>`).join('');
+  const listEl = document.getElementById('tr-list');
+  if (listEl) listEl.innerHTML = listHtml;
+  const capEl = document.getElementById('tr-caption');
+  if (capEl) capEl.innerHTML = `الأجهزة غير المنفذة في ${MONTHS_AR[fromMonth]} (${mInsts.length})`;
+  const btn = document.getElementById('tr-go');
+  if (btn) btn.textContent = `🔄 ترحيل المحدد (${transferSelected.size})`;
 }
 
 function toggleTransfer(id) {
@@ -3051,10 +3071,8 @@ function toggleTransfer(id) {
 }
 
 function selectAllTransfer() {
-  const cy = state.settings.currentYear;
-  const fromMonth = transferFrom || state.currentMonth;
-  state.instruments.filter(i=>i.month===fromMonth&&i.year===cy&&i.status!=='done').forEach(i=>transferSelected.add(i.id));
-  renderTransfer();
+  transferMonthItems().forEach(i=>transferSelected.add(i.id));
+  renderTransferList();
 }
 
 function doTransfer() {
@@ -3078,7 +3096,7 @@ function doTransfer() {
   });
   saveToStorage(); syncInstruments(transferredInsts); toast(`✅ تم ترحيل ${transferredInsts.length} جهاز إلى ${MONTHS_AR[toMonth]}`);
   transferSelected = new Set();
-  renderTransfer();
+  renderTransferList();
 }
 
 // ========== FAULTY ==========
