@@ -13,6 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -4499,13 +4500,141 @@ function downloadPrintDocx(elId, title) {
   } catch (e) { console.error(e); toast('❌ حدث خطأ أثناء إنشاء الملف'); }
 }
 
-function downloadPrintPdf(elId, title) {
-  const el = document.getElementById(elId);
-  if (!el) { toast('❗ اعمل معاينة أولاً'); return; }
-  if (typeof html2pdf === 'undefined') { toast('❌ تعذر تحميل أداة PDF — تأكد من الاتصال بالإنترنت'); return; }
-  toast('⏳ جاري تجهيز الملف...');
+// ===== PDF: A4 pagination done by us, page by page =====
+// The old export handed the whole document to html2pdf as ONE html2canvas capture and let it slice
+// that single image into A4 pages. On a long offer the capture came out shorter than the document,
+// so the last devices and the signature block were dropped without any error. We now cut the
+// document into page-height pieces ourselves (tables split by row, header repeated), and put each
+// piece on its own A4 page. Every page is captured on its own, so nothing can be cut off.
+const PDF_MARGIN_MM = 10;
+const PDF_CONTENT_W_MM = 190;   // 210 - 2*10
+const PDF_CONTENT_H_MM = 277;   // 297 - 2*10
+const PDF_CONTENT_W_PX = 718;   // 190mm at 96dpi
+const PDF_CONTENT_H_PX = 1040;  // a little under 277mm, so a page never spills over
+
+function pdfPageBox() {
+  const d = document.createElement('div');
+  d.style.cssText = 'width:' + PDF_CONTENT_W_PX + 'px;background:#fff;';
+  return d;
+}
+
+function pdfBuildPages(el) { // -> { pages: [div per A4 page], host: measuring host to remove after }
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-20000px;top:0;width:' + PDF_CONTENT_W_PX + 'px;background:#fff;';
+  document.body.appendChild(host);
+  const src = el.cloneNode(true);
+  src.removeAttribute('id');
+  src.style.width = PDF_CONTENT_W_PX + 'px';
+  src.style.maxWidth = 'none';
+  src.style.margin = '0';
+  src.style.boxShadow = 'none';
+  host.appendChild(src);
+
+  // Every page is measured after each piece is placed, so a page can never end up taller
+  // than the printable area (which is what made html2pdf slice a page and drop the tail).
+  const pages = [];
+  let box = null;
+  const startPage = () => { box = pdfPageBox(); host.appendChild(box); };
+  const endPage = () => { if (box && box.childNodes.length) pages.push(box); box = null; };
+  const freshPage = () => { endPage(); startPage(); };
+  const fits = () => (box ? box.scrollHeight <= PDF_CONTENT_H_PX : true);
+  startPage();
+
+  const placeBlock = (block) => {
+    if (!box) startPage();
+    const node = block.cloneNode(true);
+    box.appendChild(node);
+    if (box.childNodes.length > 1 && !fits()) { // it does not fit under what is already on the page
+      box.removeChild(node);
+      freshPage();
+      box.appendChild(node);
+    }
+  };
+
+  Array.from(src.children).forEach(block => {
+    if (block.tagName !== 'TABLE') { placeBlock(block); return; }
+    const head = block.tHead ? block.tHead.cloneNode(true) : null;
+    const foot = block.tFoot ? block.tFoot.cloneNode(true) : null;
+    const rows = Array.from(block.querySelectorAll('tbody tr'));
+    if (!rows.length) { placeBlock(block); return; }
+    let i = 0;
+    while (i < rows.length) {
+      if (!box) startPage();
+      const tbl = document.createElement('table');
+      if (block.className) tbl.className = block.className;
+      const st = block.getAttribute('style');
+      if (st) tbl.setAttribute('style', st);
+      if (head) tbl.appendChild(head.cloneNode(true));
+      const tb = document.createElement('tbody');
+      tbl.appendChild(tb);
+      if (foot) tbl.appendChild(foot.cloneNode(true));
+      box.appendChild(tbl);
+      if (box.childNodes.length > 1 && !fits()) { // header alone does not fit under the existing content
+        box.removeChild(tbl);
+        freshPage();
+        box.appendChild(tbl);
+      }
+      let added = 0;
+      while (i < rows.length) {
+        tb.appendChild(rows[i].cloneNode(true));
+        added++; i++;
+        if (!fits()) { // this row crossed the bottom of the page, put it back for the next page
+          tb.removeChild(tb.lastElementChild);
+          added--; i--;
+          break;
+        }
+      }
+      if (!added) { // one row is taller than a whole page: let it have the page
+        tb.appendChild(rows[i].cloneNode(true));
+        i++;
+      }
+      if (i < rows.length) freshPage();
+    }
+  });
+  endPage();
+  return { pages, host };
+}
+
+function pdfNewDoc() { // a blank jsPDF from the bundled library, with its single empty page removed
+  const dummy = document.createElement('div');
+  dummy.style.cssText = 'width:1px;height:1px;background:#fff';
+  document.body.appendChild(dummy);
+  return html2pdf().set({ margin: PDF_MARGIN_MM, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: [] } })
+    .from(dummy).toPdf().get('pdf').then(pdf => {
+      dummy.remove();
+      while (pdf.getNumberOfPages() > 0) pdf.deletePage(1);
+      return pdf;
+    });
+}
+
+async function pdfRenderPages(pages, filename) {
+  const base = { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false };
+  // html2pdf's own page slicing is what dropped the tail of long offers, so we draw each page
+  // ourselves: one canvas per page, placed on its own A4 sheet.
+  const pdf = await pdfNewDoc();
+  for (let i = 0; i < pages.length; i++) {
+    const box = pages[i];
+    const h = Math.max(1, box.offsetHeight);
+    let safe = null;
+    try {
+      safe = pdfSafeClone(box);
+      const target = safe ? safe.clone : box;
+      const canvas = await html2canvas(target, Object.assign({ windowWidth: PDF_CONTENT_W_PX, windowHeight: h + 150 }, base));
+      let wmm = PDF_CONTENT_W_MM;
+      let hmm = canvas.height / canvas.width * wmm;
+      if (hmm > PDF_CONTENT_H_MM) { hmm = PDF_CONTENT_H_MM; wmm = canvas.width / canvas.height * hmm; }
+      pdf.addPage();
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', PDF_MARGIN_MM, PDF_MARGIN_MM, wmm, hmm);
+    } finally {
+      if (safe) safe.cleanup();
+    }
+  }
+  pdf.save(filename);
+}
+
+function pdfLegacyExport(el, title) { // no html2canvas on this device: fall back to the old one-shot export
   const opt = {
-    margin: 10,
+    margin: PDF_MARGIN_MM,
     filename: `${title}_${new Date().toISOString().split('T')[0]}.pdf`,
     image: { type: 'jpeg', quality: 0.98 },
     html2canvas: { scale: 2, useCORS: true },
@@ -4515,11 +4644,32 @@ function downloadPrintPdf(elId, title) {
   let safe = null;
   try { safe = pdfSafeClone(el); } catch (e) { safe = null; }
   const src = safe ? safe.clone : el;
-  html2pdf().set(opt).from(src).save().then(()=>{
+  return html2pdf().set(opt).from(src).save().then(() => {
     if (safe) safe.cleanup();
     savePrintHistory(title, el.innerHTML);
     toast('✅ تم تحميل الملف');
-  }).catch(()=>{ if (safe) safe.cleanup(); toast('❌ حدث خطأ أثناء إنشاء الملف'); });
+  }).catch(() => { if (safe) safe.cleanup(); toast('❌ حدث خطأ أثناء إنشاء الملف'); });
+}
+
+async function downloadPrintPdf(elId, title) {
+  const el = document.getElementById(elId);
+  if (!el) { toast('❗ اعمل معاينة أولاً'); return; }
+  if (typeof html2pdf === 'undefined') { toast('❌ تعذر تحميل أداة PDF — تأكد من الاتصال بالإنترنت'); return; }
+  if (typeof html2canvas !== 'function') { return pdfLegacyExport(el, title); }
+  toast('⏳ جاري تجهيز الملف...');
+  let host = null;
+  try {
+    const built = pdfBuildPages(el);
+    host = built.host;
+    await pdfRenderPages(built.pages, `${title}_${new Date().toISOString().split('T')[0]}.pdf`);
+    savePrintHistory(title, el.innerHTML);
+    toast('✅ تم تحميل الملف');
+  } catch (e) {
+    console.error(e);
+    toast('❌ حدث خطأ أثناء إنشاء الملف');
+  } finally {
+    if (host && host.parentNode) host.remove();
+  }
 }
 
 async function sharePrint(elId, title) {
