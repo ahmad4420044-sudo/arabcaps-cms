@@ -1978,7 +1978,7 @@ async function init() {
   const resume = readCaptureResume();
   if (resume) { // the page was reloaded while the camera was open: put him back where he was
     clearCaptureResume();
-    state.isManager = !!resume.manager;
+    state.isManager = resume.mode === 'mgr';
     document.getElementById('login-page').style.display = 'none';
     document.getElementById('main-app').classList.remove('hidden');
     document.getElementById('mgr-banner').classList.toggle('hidden', !state.isManager);
@@ -2136,14 +2136,25 @@ async function hydratePhotosFromIDB() {
 // ========== RESUME AFTER THE CAMERA ==========
 // Android can drop the tab while the camera app is in front. This marker is written before the
 // camera opens, so a reload lands back on the same device's certificate modal, still signed in.
+// The marker only restores a screen that was already open in THIS tab session. It carries no
+// password and no token: it is checked against a per-tab session flag that a real login sets and
+// that logout clears. Closing the tab clears it too, so the next open asks for the password again.
 const RESUME_KEY = 'arabcaps_capture_resume';
+const SESSION_KEY = 'arabcaps_session';
+function markSession(mode) { try { sessionStorage.setItem(SESSION_KEY, mode); } catch(e) {} }
+function sessionMode() { try { return sessionStorage.getItem(SESSION_KEY) || ''; } catch(e) { return ''; } }
+function clearSession() { try { sessionStorage.removeItem(SESSION_KEY); } catch(e) {} }
 function setCaptureResume(id, idx) {
-  try { localStorage.setItem(RESUME_KEY, JSON.stringify({ id: id, idx: idx, manager: !!state.isManager, view: state.currentView, ts: Date.now() })); } catch(e) {}
+  const mode = sessionMode();
+  if (!mode) return; // no live session in this tab: nothing may be restored later
+  try { localStorage.setItem(RESUME_KEY, JSON.stringify({ id: id, idx: idx, mode: mode, view: state.currentView, ts: Date.now() })); } catch(e) {}
 }
 function readCaptureResume() {
   try {
     const r = JSON.parse(localStorage.getItem(RESUME_KEY) || 'null');
-    if (!r || !r.ts) return null;
+    if (!r || !r.ts || !r.mode) return null;
+    // logged out, new tab, or the session flag is gone -> the marker is worthless, drop it
+    if (r.mode !== sessionMode()) { localStorage.removeItem(RESUME_KEY); return null; }
     if (Date.now() - r.ts > 15 * 60 * 1000) { localStorage.removeItem(RESUME_KEY); return null; }
     return r;
   } catch(e) { return null; }
@@ -2169,6 +2180,7 @@ function pickPhotoFile(id, idx) {
     if (!file) { clearCaptureResume(); return; }
     readPhotoFile(file, id, idx);
   };
+  input.addEventListener('cancel', () => clearCaptureResume());
   input.click();
 }
 function readPhotoFile(file, id, idx) {
@@ -2232,14 +2244,15 @@ async function startCamera() {
 function stopCamera() {
   if (camStream) { camStream.getTracks().forEach(t => { try { t.stop(); } catch(e) {} }); camStream = null; }
 }
-function closeCameraCapture() {
+function closeCameraCapture(keepResume) {
   stopCamera();
   if (camEl && camEl.parentNode) camEl.remove();
   camEl = null;
   document.documentElement.classList.remove('cert-open');
+  if (!keepResume) clearCaptureResume(); // cancelled or switched to the file picker: nothing to resume
 }
 function switchCamera() { camFacing = camFacing === 'environment' ? 'user' : 'environment'; startCamera(); }
-function cameraPickFile() { const t = camTarget; closeCameraCapture(); if (t) pickPhotoFile(t.id, t.idx); }
+function cameraPickFile() { const t = camTarget; closeCameraCapture(true); if (t) pickPhotoFile(t.id, t.idx); }
 function shootCamera() {
   const v = document.getElementById('cam-video');
   if (!v || !v.videoWidth) { toast('❗ الكاميرا لسه بتفتح — استنى ثانية'); return; }
@@ -2250,7 +2263,7 @@ function shootCamera() {
   cv.width = w; cv.height = h;
   cv.getContext('2d').drawImage(v, 0, 0, w, h);
   const dataUrl = cv.toDataURL('image/jpeg', PHOTO_QUALITY);
-  closeCameraCapture();
+  closeCameraCapture(true); // the photo is in memory now: keep the marker until it is saved
   applyCapturedPhoto(t.id, t.idx, dataUrl);
 }
 
@@ -2363,6 +2376,8 @@ function applyBranding() {
 }
 
 function showApp() {
+  markSession('admin'); // a real login: this tab may resume a capture after a reload
+  clearCaptureResume();
   document.getElementById('login-page').style.display='none';
   document.getElementById('main-app').classList.remove('hidden');
   document.getElementById('mgr-banner').classList.toggle('hidden', !state.isManager);
@@ -2373,6 +2388,7 @@ function showApp() {
 
 function doLogout() {
   state.isManager = false;
+  clearSession(); clearCaptureResume();
   settingsUnlocked = false;
   document.getElementById('main-app').classList.add('hidden');
   document.getElementById('login-page').style.display='flex';
@@ -2389,6 +2405,8 @@ function promptManagerView() {
 }
 
 async function enterManagerView() {
+  markSession('mgr');
+  clearCaptureResume();
   state.isManager = true;
   if (fbReady && fbAuth && navigator.onLine && !fbAuth.currentUser) {
     try { await fbAuth.signInAnonymously(); }
@@ -2401,6 +2419,7 @@ async function enterManagerView() {
 }
 
 function exitManagerView() {
+  clearSession(); clearCaptureResume();
   state.isManager = false;
   document.getElementById('main-app').classList.add('hidden');
   document.getElementById('login-page').style.display='flex';
