@@ -166,6 +166,18 @@ tr:hover td{background:#FAFBFC}
 .photo-slot:hover{border-color:var(--primary);color:var(--primary)}
 .photo-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .photo-del{position:absolute;top:2px;left:2px;background:var(--danger);color:#fff;border:none;border-radius:4px;width:18px;height:18px;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2}
+/* CERTIFICATE FULL SCREEN VIEWER */
+.photo-slot img{cursor:zoom-in;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.cert-viewer{position:fixed;inset:0;z-index:5000;background:rgba(10,14,20,.96);display:flex;flex-direction:column;padding:10px;gap:8px;direction:rtl}
+.cert-viewer-bar{display:flex;align-items:center;gap:8px;color:#fff;font-size:12px;flex-shrink:0}
+.cert-viewer-title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.cert-viewer-x{width:34px;height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
+.cert-viewer-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.cert-viewer-img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:6px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.cert-viewer-actions{display:flex;gap:8px;flex-shrink:0}
+.cert-btn{flex:1;padding:12px 10px;border-radius:11px;border:none;background:var(--primary);color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.cert-btn-ghost{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35)}
+html.cert-open,html.cert-open body{overflow:hidden}
 /* QUOTE */
 .quote-paper{background:#fff;padding:20px;font-size:12px;line-height:1.9;direction:rtl;border:1px solid var(--border);border-radius:10px}
 .quote-paper h3{text-align:center;color:var(--primary-dark);font-size:14px;margin-bottom:10px}
@@ -2918,8 +2930,8 @@ function renderPhotosModal(id, itemName) {
   for (let i=0; i<4; i++) {
     if (photos[i]) {
       slots += `<div class="photo-slot">
-        <img src="${photos[i]}" alt="شهادة ${i+1}"/>
-        <button class="photo-del" onclick="delPhoto(${id},${i})">✕</button>
+        <img src="${photos[i]}" alt="شهادة ${i+1}" onclick="event.stopPropagation();openCertViewer(${id},${i})" oncontextmenu="return false"/>
+        <button class="photo-del" onclick="event.stopPropagation();delPhoto(${id},${i})">✕</button>
       </div>`;
     } else {
       slots += `<div class="photo-slot" onclick="addPhoto(${id},${i})">
@@ -2982,6 +2994,72 @@ function delPhoto(id, idx) {
   saveToStorage(); syncPhotos(id);
   const inst = state.instruments.find(i=>i.id===id)||state.faulty.find(i=>i.id===id);
   renderPhotosModal(id, inst?inst.item:'');
+}
+
+// ========== CERTIFICATE VIEWER (full screen, from the copy saved on this device) ==========
+// Tapping a certificate image opens it full screen. The source is the data URL already cached in
+// state.photos (localStorage), so it opens with no internet at all. Download and share work from
+// that same local copy; the browser context menu is not used for anything.
+let certViewerEl = null, certViewerSrc = '', certViewerName = '';
+function certPhotoName(src, itemName) {
+  const m = /^data:image\/([a-z0-9.+-]+)/i.exec(src || '');
+  const ext = m ? (m[1].toLowerCase() === 'jpeg' ? 'jpg' : m[1].toLowerCase().replace(/[^a-z0-9]/g, '')) : 'jpg';
+  const base = String(itemName || 'شهادة').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'شهادة';
+  return base + '-' + new Date().toISOString().slice(0, 10) + '.' + ext;
+}
+function openCertViewer(id, idx) {
+  const arr = normPhoto(state.photos[id]);
+  const src = arr[idx];
+  if (!src) { toast('❗ الصورة غير موجودة'); return; }
+  const inst = state.instruments.find(i=>i.id===id) || state.faulty.find(i=>i.id===id);
+  const itemName = inst ? inst.item : '';
+  closeCertViewer();
+  certViewerSrc = src;
+  certViewerName = certPhotoName(src, itemName);
+  certViewerEl = document.createElement('div');
+  certViewerEl.id = 'cert-viewer';
+  certViewerEl.className = 'cert-viewer';
+  certViewerEl.innerHTML = `
+    <div class="cert-viewer-bar">
+      <div class="cert-viewer-title">${kEsc(itemName || 'شهادة المعايرة')} — شهادة ${idx + 1}</div>
+      <button class="cert-viewer-x" onclick="closeCertViewer()" aria-label="إغلاق">✕</button>
+    </div>
+    <div class="cert-viewer-stage" onclick="closeCertViewer()">
+      <img class="cert-viewer-img" src="${src}" alt="" onclick="event.stopPropagation()"/>
+    </div>
+    <div class="cert-viewer-actions">
+      <button class="cert-btn" onclick="downloadCert()">⬇️ تنزيل</button>
+      <button class="cert-btn" onclick="shareCert()">📤 مشاركة</button>
+      <button class="cert-btn cert-btn-ghost" onclick="closeCertViewer()">إغلاق</button>
+    </div>`;
+  document.body.appendChild(certViewerEl);
+  document.documentElement.classList.add('cert-open');
+}
+function closeCertViewer() {
+  if (certViewerEl && certViewerEl.parentNode) certViewerEl.remove();
+  certViewerEl = null;
+  document.documentElement.classList.remove('cert-open');
+}
+function downloadCert() {
+  if (!certViewerSrc) return;
+  const a = document.createElement('a');
+  a.href = certViewerSrc;
+  a.download = certViewerName || 'certificate.jpg';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => a.remove(), 1500);
+  toast('✅ تم تنزيل الصورة');
+}
+async function shareCert() {
+  if (!certViewerSrc) return;
+  try {
+    const blob = await (await fetch(certViewerSrc)).blob();
+    const file = new File([blob], certViewerName || 'certificate.jpg', { type: blob.type || 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'شهادة معايرة' });
+      return;
+    }
+  } catch (e) { /* fall through to the message below */ }
+  toast('⚠️ المشاركة غير مدعومة على هذا الجهاز — استخدم تنزيل');
 }
 
 // ========== TRANSFER ==========
