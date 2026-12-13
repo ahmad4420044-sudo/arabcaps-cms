@@ -172,8 +172,13 @@ tr:hover td{background:#FAFBFC}
 .cert-viewer-bar{display:flex;align-items:center;gap:8px;color:#fff;font-size:12px;flex-shrink:0}
 .cert-viewer-title{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .cert-viewer-x{width:34px;height:34px;border-radius:9px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
-.cert-viewer-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
-.cert-viewer-img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:6px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.cert-viewer-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+.cert-viewer-img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:6px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transform-origin:center center;touch-action:none;cursor:zoom-in;will-change:transform}
+.cert-viewer-img.zoomed{cursor:grab}
+.cert-viewer-img.dragging{cursor:grabbing}
+.cert-viewer-img.cert-anim{transition:transform .18s ease-out}
+.cert-zoom-btn{height:34px;min-width:54px;padding:0 10px;border-radius:9px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:13px;font-family:inherit;cursor:pointer;direction:ltr}
+.cert-viewer-hint{color:rgba(255,255,255,.55);font-size:11px;text-align:center;flex-shrink:0}
 .cert-viewer-actions{display:flex;gap:8px;flex-shrink:0}
 .cert-btn{flex:1;padding:12px 10px;border-radius:11px;border:none;background:var(--primary);color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .cert-btn-ghost{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35)}
@@ -3001,12 +3006,142 @@ function delPhoto(id, idx) {
 // state.photos (localStorage), so it opens with no internet at all. Download and share work from
 // that same local copy; the browser context menu is not used for anything.
 let certViewerEl = null, certViewerSrc = '', certViewerName = '';
+let certViewerImg = null, certZoomBtn = null;
+const CERT_ZOOM_MAX = 6;
+const certZoom = { s: 1, x: 0, y: 0 };
+let certDrag = null, certPinch = null, certTap = null;
+
 function certPhotoName(src, itemName) {
   const m = /^data:image\/([a-z0-9.+-]+)/i.exec(src || '');
   const ext = m ? (m[1].toLowerCase() === 'jpeg' ? 'jpg' : m[1].toLowerCase().replace(/[^a-z0-9]/g, '')) : 'jpg';
   const base = String(itemName || 'شهادة').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || 'شهادة';
   return base + '-' + new Date().toISOString().slice(0, 10) + '.' + ext;
 }
+function certClampPan() {
+  if (!certViewerImg) return;
+  const w = certViewerImg.clientWidth || 1, h = certViewerImg.clientHeight || 1;
+  const mx = Math.max(0, (w * (certZoom.s - 1)) / 2);
+  const my = Math.max(0, (h * (certZoom.s - 1)) / 2);
+  certZoom.x = Math.max(-mx, Math.min(mx, certZoom.x));
+  certZoom.y = Math.max(-my, Math.min(my, certZoom.y));
+}
+function certApplyZoom() {
+  if (!certViewerImg) return;
+  if (certZoom.s <= 1.001) { certZoom.s = 1; certZoom.x = 0; certZoom.y = 0; }
+  certClampPan();
+  certViewerImg.style.transform = 'translate(' + certZoom.x.toFixed(1) + 'px,' + certZoom.y.toFixed(1) + 'px) scale(' + certZoom.s.toFixed(3) + ')';
+  certViewerImg.classList.toggle('zoomed', certZoom.s > 1.001);
+  if (certZoomBtn) certZoomBtn.textContent = certZoom.s > 1.001 ? certZoom.s.toFixed(1) + '×' : '🔎';
+}
+function certStagePoint(cx, cy) {
+  const stage = certViewerEl && certViewerEl.querySelector('.cert-viewer-stage');
+  if (!stage) return { x: 0, y: 0 };
+  const r = stage.getBoundingClientRect();
+  return { x: cx - (r.left + r.width / 2), y: cy - (r.top + r.height / 2) };
+}
+function certZoomAt(newS, cx, cy) {
+  newS = Math.max(1, Math.min(CERT_ZOOM_MAX, newS));
+  const p = certStagePoint(cx, cy), r = newS / certZoom.s;
+  certZoom.x = p.x - (p.x - certZoom.x) * r;
+  certZoom.y = p.y - (p.y - certZoom.y) * r;
+  certZoom.s = newS;
+  certApplyZoom();
+}
+function certZoomToggle(cx, cy) {
+  if (!certViewerImg) return;
+  certViewerImg.classList.add('cert-anim');
+  setTimeout(() => { if (certViewerImg) certViewerImg.classList.remove('cert-anim'); }, 220);
+  if (certZoom.s > 1.05) { certZoom.s = 1; certZoom.x = 0; certZoom.y = 0; certApplyZoom(); }
+  else certZoomAt(2.5, cx, cy);
+}
+function certZoomReset() {
+  if (!certViewerImg) return;
+  certViewerImg.classList.add('cert-anim');
+  setTimeout(() => { if (certViewerImg) certViewerImg.classList.remove('cert-anim'); }, 220);
+  certZoom.s = 1; certZoom.x = 0; certZoom.y = 0;
+  certApplyZoom();
+}
+function certOnWheel(e) {
+  if (!certViewerImg) return;
+  e.preventDefault();
+  certZoomAt(certZoom.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY);
+}
+function certOnDbl(e) {
+  e.preventDefault(); e.stopPropagation();
+  certZoomToggle(e.clientX, e.clientY);
+}
+function certOnMouseDown(e) {
+  if (e.button !== 0 || certZoom.s <= 1.001) return;
+  e.preventDefault(); e.stopPropagation();
+  certDrag = { x: e.clientX, y: e.clientY, ox: certZoom.x, oy: certZoom.y };
+  certViewerImg.classList.add('dragging');
+}
+function certOnMouseMove(e) {
+  if (!certDrag || !certViewerImg) return;
+  e.preventDefault();
+  certZoom.x = certDrag.ox + (e.clientX - certDrag.x);
+  certZoom.y = certDrag.oy + (e.clientY - certDrag.y);
+  certApplyZoom();
+}
+function certOnMouseUp() {
+  if (!certDrag) return;
+  certDrag = null;
+  if (certViewerImg) certViewerImg.classList.remove('dragging');
+}
+function certTouchDist(t1, t2) { return Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY); }
+function certTouchMid(t1, t2) { return { x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 }; }
+function certOnTouchStart(e) {
+  if (!certViewerImg) return;
+  if (e.touches.length === 2) {
+    const m = certTouchMid(e.touches[0], e.touches[1]);
+    certPinch = { d: certTouchDist(e.touches[0], e.touches[1]) || 1, mid: m, s: certZoom.s, x: certZoom.x, y: certZoom.y };
+    certDrag = null; certTap = null;
+  } else if (e.touches.length === 1) {
+    certTap = { t: Date.now(), x: e.touches[0].clientX, y: e.touches[0].clientY, moved: false };
+    if (certZoom.s > 1.001) certDrag = { x: e.touches[0].clientX, y: e.touches[0].clientY, ox: certZoom.x, oy: certZoom.y };
+  }
+}
+function certOnTouchMove(e) {
+  if (!certViewerImg) return;
+  if (e.touches.length === 2 && certPinch) {
+    e.preventDefault();
+    const d = certTouchDist(e.touches[0], e.touches[1]);
+    const m = certTouchMid(e.touches[0], e.touches[1]);
+    const newS = Math.max(1, Math.min(CERT_ZOOM_MAX, certPinch.s * (d / certPinch.d)));
+    const p0 = certStagePoint(certPinch.mid.x, certPinch.mid.y);
+    const p1 = certStagePoint(m.x, m.y);
+    const r = newS / certPinch.s;
+    certZoom.x = p1.x - (p0.x - certPinch.x) * r;
+    certZoom.y = p1.y - (p0.y - certPinch.y) * r;
+    certZoom.s = newS;
+    certApplyZoom();
+    if (certTap) certTap.moved = true;
+  } else if (e.touches.length === 1 && certDrag) {
+    e.preventDefault();
+    const t = e.touches[0];
+    certZoom.x = certDrag.ox + (t.clientX - certDrag.x);
+    certZoom.y = certDrag.oy + (t.clientY - certDrag.y);
+    certApplyZoom();
+    if (certTap && Math.hypot(t.clientX - certTap.x, t.clientY - certTap.y) > 12) certTap.moved = true;
+  }
+}
+function certOnTouchEnd(e) {
+  if (!certViewerImg) return;
+  if (e.touches.length < 2) certPinch = null;
+  if (e.touches.length === 0) {
+    certDrag = null;
+    if (certTap && !certTap.moved) {
+      const now = Date.now();
+      if (certLastTap && now - certLastTap.t < 320 && Math.hypot(certTap.x - certLastTap.x, certTap.y - certLastTap.y) < 45) {
+        certZoomToggle(certTap.x, certTap.y);
+        certLastTap = null;
+      } else certLastTap = { t: now, x: certTap.x, y: certTap.y };
+    }
+    certTap = null;
+  }
+}
+let certLastTap = null;
+
 function openCertViewer(id, idx) {
   const arr = normPhoto(state.photos[id]);
   const src = arr[idx];
@@ -3022,11 +3157,13 @@ function openCertViewer(id, idx) {
   certViewerEl.innerHTML = `
     <div class="cert-viewer-bar">
       <div class="cert-viewer-title">${kEsc(itemName || 'شهادة المعايرة')} — شهادة ${idx + 1}</div>
+      <button class="cert-zoom-btn" onclick="certZoomReset()" aria-label="إعادة الحجم">🔎</button>
       <button class="cert-viewer-x" onclick="closeCertViewer()" aria-label="إغلاق">✕</button>
     </div>
     <div class="cert-viewer-stage" onclick="closeCertViewer()">
-      <img class="cert-viewer-img" src="${src}" alt="" onclick="event.stopPropagation()"/>
+      <img class="cert-viewer-img" src="${src}" alt="" onclick="event.stopPropagation()" oncontextmenu="return false"/>
     </div>
+    <div class="cert-viewer-hint">اضغط مرتين للتكبير · اسحب بإصبعين أو بعجلة الماوس · اسحب للتحرك</div>
     <div class="cert-viewer-actions">
       <button class="cert-btn" onclick="downloadCert()">⬇️ تنزيل</button>
       <button class="cert-btn" onclick="shareCert()">📤 مشاركة</button>
@@ -3034,10 +3171,27 @@ function openCertViewer(id, idx) {
     </div>`;
   document.body.appendChild(certViewerEl);
   document.documentElement.classList.add('cert-open');
+  certViewerImg = certViewerEl.querySelector('.cert-viewer-img');
+  certZoomBtn = certViewerEl.querySelector('.cert-zoom-btn');
+  certZoom.s = 1; certZoom.x = 0; certZoom.y = 0; certDrag = null; certPinch = null; certTap = null; certLastTap = null;
+  certApplyZoom();
+  certViewerImg.addEventListener('wheel', certOnWheel, { passive: false });
+  certViewerImg.addEventListener('dblclick', certOnDbl);
+  certViewerImg.addEventListener('mousedown', certOnMouseDown);
+  certViewerImg.addEventListener('touchstart', certOnTouchStart, { passive: true });
+  certViewerImg.addEventListener('touchmove', certOnTouchMove, { passive: false });
+  certViewerImg.addEventListener('touchend', certOnTouchEnd);
+  certViewerImg.addEventListener('touchcancel', certOnTouchEnd);
+  document.addEventListener('mousemove', certOnMouseMove);
+  document.addEventListener('mouseup', certOnMouseUp);
 }
 function closeCertViewer() {
+  document.removeEventListener('mousemove', certOnMouseMove);
+  document.removeEventListener('mouseup', certOnMouseUp);
   if (certViewerEl && certViewerEl.parentNode) certViewerEl.remove();
-  certViewerEl = null;
+  certViewerEl = null; certViewerImg = null; certZoomBtn = null;
+  certDrag = null; certPinch = null; certTap = null; certLastTap = null;
+  certZoom.s = 1; certZoom.x = 0; certZoom.y = 0;
   document.documentElement.classList.remove('cert-open');
 }
 function downloadCert() {
