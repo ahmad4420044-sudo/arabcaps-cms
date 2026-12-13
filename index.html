@@ -179,6 +179,16 @@ tr:hover td{background:#FAFBFC}
 .cert-viewer-img.cert-anim{transition:transform .18s ease-out}
 .cert-zoom-btn{height:34px;min-width:54px;padding:0 10px;border-radius:9px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:13px;font-family:inherit;cursor:pointer;direction:ltr}
 .cert-viewer-hint{color:rgba(255,255,255,.55);font-size:11px;text-align:center;flex-shrink:0}
+.cert-viewer-stage{touch-action:none}
+.cam-overlay{position:fixed;inset:0;z-index:5200;background:#000;display:flex;flex-direction:column;padding:10px;gap:8px;direction:rtl}
+.cam-bar{display:flex;align-items:center;gap:8px;color:#fff;font-size:13px;flex-shrink:0}
+.cam-title{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cam-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000;border-radius:10px;overflow:hidden}
+.cam-stage video{width:100%;height:100%;object-fit:contain;background:#000}
+.cam-actions{display:flex;align-items:center;gap:10px;justify-content:center;padding:2px 0 6px;flex-shrink:0}
+.cam-shutter{width:64px;height:64px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.28);cursor:pointer;flex-shrink:0}
+.cam-shutter:active{background:#fff}
+.cam-btn{height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-family:inherit;font-size:13px;cursor:pointer}
 .cert-viewer-actions{display:flex;gap:8px;flex-shrink:0}
 .cert-btn{flex:1;padding:12px 10px;border-radius:11px;border:none;background:var(--primary);color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .cert-btn-ghost{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35)}
@@ -505,7 +515,11 @@ async function attachDataListeners() {
     fbRef.child('photos').on('value', (snap) => {
       const r = snap.val() || {}; const out = {};
       Object.keys(r).forEach(id => { out[id] = normPhoto(r[id]); });
-      state.photos = out; persistLocalOnly(); rerender();
+      // a photo taken on this device that has not reached the server yet must not be wiped by the snapshot
+      Object.keys(pendingPhotos).forEach(id => { if (state.photos[id] && normPhoto(state.photos[id]).some(Boolean)) out[id] = normPhoto(state.photos[id]); });
+      state.photos = out;
+      Object.keys(out).forEach(id => photoDBPut(id, out[id]));
+      persistLocalOnly(); rerender();
     }, lost('photos'));
 
     fbRef.child('archive').on('value', (snap) => { state.archive = normalizeArchive(snap.val()); persistLocalOnly(); rerender(); }, lost('archive'));
@@ -617,7 +631,7 @@ function syncPhotos(id) {
   if (!writable() || !canWrite()) return;
   const arr = normPhoto(state.photos[id]);
   const op = arr.some(Boolean) ? fbRef.child('photos').child(String(id)).set(arr) : fbRef.child('photos').child(String(id)).remove();
-  op.then(() => reportSyncOk('photos', id)).catch(err => reportSyncError('صورة الجهاز', err));
+  op.then(() => { reportSyncOk('photos', id); delete pendingPhotos[id]; savePendingPhotos(); }).catch(err => reportSyncError('صورة الجهاز', err));
 }
 function syncSettings() {
   if (!writable() || !canWrite()) return;
@@ -1955,10 +1969,23 @@ async function init() {
   loadFromStorage();
   if (!state.instruments.length) initFromRawData();
   initFirebase(); // autoMarkPastMonths()/autoArchive() run inside this, once, AFTER real Firebase data arrives
+  loadPendingPhotos();
   document.getElementById('login-page').style.display = 'flex';
   document.getElementById('main-app').classList.add('hidden');
   applyBranding();
   document.getElementById('pw-input').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+  hydratePhotosFromIDB(); // certificates live in IndexedDB; this fills the slots in once they are read
+  const resume = readCaptureResume();
+  if (resume) { // the page was reloaded while the camera was open: put him back where he was
+    clearCaptureResume();
+    state.isManager = !!resume.manager;
+    document.getElementById('login-page').style.display = 'none';
+    document.getElementById('main-app').classList.remove('hidden');
+    document.getElementById('mgr-banner').classList.toggle('hidden', !state.isManager);
+    openView(resume.view || 'dashboard');
+    toast('↩️ رجعناك لنفس المكان — كمّل تصوير الشهادة');
+    if (resume.id) setTimeout(() => openPhotos(resume.id), 500);
+  }
 }
 
 function initFromRawData() {
@@ -2029,7 +2056,7 @@ function persistLocalOnly() {
   try {
     const data = { instruments: state.instruments, faulty: state.faulty, archive: state.archive, settings: state.settings, nextId: state.nextId, printHistory: state.printHistory, priceList: state.priceList };
     localStorage.setItem('arabcaps_cms_v3', JSON.stringify(data));
-    localStorage.setItem('arabcaps_cms_photos', JSON.stringify(state.photos));
+    persistPhotosMirror();
   } catch(e) { console.warn('Storage full:', e); }
 }
 
@@ -2037,6 +2064,194 @@ function saveToStorage() {
   // Local cache only. Each mutation site calls its own targeted syncX()/removeXRemote()
   // function right after this — there is no generic "push everything" call anymore.
   persistLocalOnly();
+}
+
+// ========== PHOTO STORAGE ==========
+// Certificates are big. IndexedDB holds them (hundreds of MB of quota); localStorage only keeps a
+// small mirror so older copies of the app and a quick first paint still see them. Before this, every
+// photo went into localStorage, which silently failed once it was full — the photo looked saved and
+// was gone after a reload.
+const PHOTO_DB = 'arabcaps_photos_db', PHOTO_STORE = 'photos';
+const PHOTO_MAX_W = 1600, PHOTO_QUALITY = 0.72;   // readable text at 3-4x zoom, ~250-450 KB per photo
+const PHOTO_MIRROR_BUDGET = 1200000;              // never push more than this into localStorage
+let photoDB = null, photosHydrated = false, photosModalId = null;
+let pendingPhotos = {};                            // saved on this device, not yet confirmed on the server
+function loadPendingPhotos() { try { pendingPhotos = JSON.parse(localStorage.getItem('arabcaps_pending_photos') || '{}'); } catch(e) { pendingPhotos = {}; } }
+function savePendingPhotos() { try { localStorage.setItem('arabcaps_pending_photos', JSON.stringify(pendingPhotos)); } catch(e) {} }
+function photoDBOpen() {
+  return new Promise((res, rej) => {
+    if (photoDB) return res(photoDB);
+    if (!window.indexedDB) return rej(new Error('no indexedDB'));
+    const rq = indexedDB.open(PHOTO_DB, 1);
+    rq.onupgradeneeded = () => { const db = rq.result; if (!db.objectStoreNames.contains(PHOTO_STORE)) db.createObjectStore(PHOTO_STORE); };
+    rq.onsuccess = () => { photoDB = rq.result; res(photoDB); };
+    rq.onerror = () => rej(rq.error || new Error('indexedDB open failed'));
+  });
+}
+function photoDBPut(id, arr) {
+  return photoDBOpen().then(db => new Promise((res, rej) => {
+    const tx = db.transaction(PHOTO_STORE, 'readwrite');
+    tx.objectStore(PHOTO_STORE).put(arr, String(id));
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => rej(tx.error);
+  })).catch(e => { console.warn('photo save failed', e); return false; });
+}
+function photoDBAll() {
+  return photoDBOpen().then(db => new Promise((res, rej) => {
+    const out = {}, tx = db.transaction(PHOTO_STORE, 'readonly'), rq = tx.objectStore(PHOTO_STORE).openCursor();
+    rq.onsuccess = () => { const c = rq.result; if (c) { out[c.key] = normPhoto(c.value); c.continue(); } else res(out); };
+    rq.onerror = () => rej(rq.error);
+  })).catch(e => ({}));
+}
+function persistPhotosMirror() {
+  try {
+    const json = JSON.stringify(state.photos || {});
+    if (json.length <= PHOTO_MIRROR_BUDGET) localStorage.setItem('arabcaps_cms_photos', json);
+    else localStorage.removeItem('arabcaps_cms_photos'); // too big for localStorage: IndexedDB holds them
+  } catch(e) { try { localStorage.removeItem('arabcaps_cms_photos'); } catch(e2) {} }
+}
+function savePhotos(id) {
+  const arr = normPhoto(state.photos[id]);
+  if (arr.some(Boolean)) state.photos[id] = arr; else delete state.photos[id];
+  photoDBPut(id, state.photos[id] || []);
+  persistPhotosMirror();
+}
+async function hydratePhotosFromIDB() {
+  const all = await photoDBAll();
+  if (!all || !Object.keys(all).length) {
+    // first run on this device with IndexedDB: move whatever localStorage already holds into it
+    for (const id of Object.keys(state.photos || {})) await photoDBPut(id, normPhoto(state.photos[id]));
+    photosHydrated = true;
+    return;
+  }
+  Object.keys(all).forEach(id => { if (normPhoto(all[id]).some(Boolean)) state.photos[id] = normPhoto(all[id]); });
+  photosHydrated = true;
+  const overlay = document.getElementById('modal-overlay');
+  if (photosModalId != null && overlay && overlay.classList.contains('open')) {
+    const inst = state.instruments.find(i=>i.id===photosModalId) || state.faulty.find(i=>i.id===photosModalId);
+    renderPhotosModal(photosModalId, inst ? inst.item : '');
+  }
+}
+
+// ========== RESUME AFTER THE CAMERA ==========
+// Android can drop the tab while the camera app is in front. This marker is written before the
+// camera opens, so a reload lands back on the same device's certificate modal, still signed in.
+const RESUME_KEY = 'arabcaps_capture_resume';
+function setCaptureResume(id, idx) {
+  try { localStorage.setItem(RESUME_KEY, JSON.stringify({ id: id, idx: idx, manager: !!state.isManager, view: state.currentView, ts: Date.now() })); } catch(e) {}
+}
+function readCaptureResume() {
+  try {
+    const r = JSON.parse(localStorage.getItem(RESUME_KEY) || 'null');
+    if (!r || !r.ts) return null;
+    if (Date.now() - r.ts > 15 * 60 * 1000) { localStorage.removeItem(RESUME_KEY); return null; }
+    return r;
+  } catch(e) { return null; }
+}
+function clearCaptureResume() { try { localStorage.removeItem(RESUME_KEY); } catch(e) {} }
+
+// ========== CAMERA CAPTURE ==========
+let camStream = null, camFacing = 'environment', camTarget = null, camEl = null;
+
+function addPhoto(id, idx) {
+  setCaptureResume(id, idx);
+  const canCamera = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) &&
+    (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+  if (canCamera) openCameraCapture(id, idx);   // stays inside the page: nothing can reload, nothing is lost
+  else pickPhotoFile(id, idx);                 // no camera API (or plain http): the phone's own chooser
+}
+function pickPhotoFile(id, idx) {
+  setCaptureResume(id, idx);
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = 'image/*'; input.capture = 'environment';
+  input.onchange = e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) { clearCaptureResume(); return; }
+    readPhotoFile(file, id, idx);
+  };
+  input.click();
+}
+function readPhotoFile(file, id, idx) {
+  const reader = new FileReader();
+  reader.onload = ev => applyCapturedPhoto(id, idx, ev.target.result);
+  reader.onerror = () => { clearCaptureResume(); toast('❗ تعذّر قراءة الصورة'); };
+  reader.readAsDataURL(file);
+}
+async function applyCapturedPhoto(id, idx, dataUrl) {
+  const small = await compressImage(dataUrl, PHOTO_MAX_W, PHOTO_QUALITY, true);
+  if (!state.photos[id]) state.photos[id] = [];
+  state.photos[id] = normPhoto(state.photos[id]);
+  state.photos[id][idx] = small;
+  pendingPhotos[id] = true; savePendingPhotos();
+  await savePhotos(id);
+  syncPhotos(id);
+  clearCaptureResume();
+  const inst = state.instruments.find(i=>i.id===id) || state.faulty.find(i=>i.id===id);
+  renderPhotosModal(id, inst ? inst.item : '');
+  toast('✅ تم إضافة الصورة');
+}
+function openCameraCapture(id, idx) {
+  camTarget = { id: id, idx: idx };
+  const el = document.createElement('div');
+  el.className = 'cam-overlay'; el.id = 'cam-overlay';
+  el.innerHTML = `
+    <div class="cam-bar">
+      <div class="cam-title">📷 صوّر الشهادة</div>
+      <button class="cert-viewer-x" onclick="closeCameraCapture()" aria-label="إغلاق">✕</button>
+    </div>
+    <div class="cam-stage"><video id="cam-video" playsinline autoplay muted></video></div>
+    <div class="cam-actions">
+      <button class="cam-shutter" onclick="shootCamera()" aria-label="تصوير"></button>
+      <button class="cam-btn" onclick="switchCamera()">🔄</button>
+      <button class="cam-btn" onclick="cameraPickFile()">🖼️ من الصور</button>
+    </div>`;
+  document.body.appendChild(el);
+  document.documentElement.classList.add('cert-open');
+  camEl = el;
+  startCamera();
+}
+async function startCamera() {
+  stopCamera();
+  const v = document.getElementById('cam-video');
+  if (!v) return;
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: camFacing }, width: { ideal: 2560 }, height: { ideal: 1440 } },
+      audio: false
+    });
+    v.srcObject = camStream;
+    v.play().catch(() => {});
+  } catch (e) {
+    console.warn('camera failed', e);
+    const t = camTarget;
+    closeCameraCapture();
+    toast('⚠️ الكاميرا مش متاحة — اختار صورة من الجهاز');
+    if (t) pickPhotoFile(t.id, t.idx);
+  }
+}
+function stopCamera() {
+  if (camStream) { camStream.getTracks().forEach(t => { try { t.stop(); } catch(e) {} }); camStream = null; }
+}
+function closeCameraCapture() {
+  stopCamera();
+  if (camEl && camEl.parentNode) camEl.remove();
+  camEl = null;
+  document.documentElement.classList.remove('cert-open');
+}
+function switchCamera() { camFacing = camFacing === 'environment' ? 'user' : 'environment'; startCamera(); }
+function cameraPickFile() { const t = camTarget; closeCameraCapture(); if (t) pickPhotoFile(t.id, t.idx); }
+function shootCamera() {
+  const v = document.getElementById('cam-video');
+  if (!v || !v.videoWidth) { toast('❗ الكاميرا لسه بتفتح — استنى ثانية'); return; }
+  const t = camTarget;
+  if (!t) return;
+  const w = Math.min(PHOTO_MAX_W, v.videoWidth), sc = w / v.videoWidth, h = Math.round(v.videoHeight * sc);
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  cv.getContext('2d').drawImage(v, 0, 0, w, h);
+  const dataUrl = cv.toDataURL('image/jpeg', PHOTO_QUALITY);
+  closeCameraCapture();
+  applyCapturedPhoto(t.id, t.idx, dataUrl);
 }
 
 function loadFromStorage() {
@@ -2930,6 +3145,7 @@ function openPhotos(id) {
 }
 
 function renderPhotosModal(id, itemName) {
+  photosModalId = id;
   const photos = state.photos[id] || [];
   let slots = '';
   for (let i=0; i<4; i++) {
@@ -2972,31 +3188,13 @@ function compressImage(dataUrl, maxW, q, whiteBg) {
   });
 }
 
-function addPhoto(id, idx) {
-  const input = document.createElement('input');
-  input.type = 'file'; input.accept = 'image/*'; input.capture = 'environment';
-  input.onchange = e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async ev => {
-      if (!state.photos[id]) state.photos[id] = [];
-      state.photos[id] = normPhoto(state.photos[id]);
-      state.photos[id][idx] = await compressImage(ev.target.result, 1000, 0.6);
-      saveToStorage(); syncPhotos(id);
-      const inst = state.instruments.find(i=>i.id===id)||state.faulty.find(i=>i.id===id);
-      renderPhotosModal(id, inst?inst.item:'');
-      toast('✅ تم إضافة الصورة');
-    };
-    reader.readAsDataURL(file);
-  };
-  input.click();
-}
+// addPhoto / pickPhotoFile / applyCapturedPhoto live in the CAMERA CAPTURE section above.
 
 function delPhoto(id, idx) {
   if (!state.photos[id]) return;
   state.photos[id][idx] = null;
-  saveToStorage(); syncPhotos(id);
+  pendingPhotos[id] = true; savePendingPhotos();
+  savePhotos(id); syncPhotos(id);
   const inst = state.instruments.find(i=>i.id===id)||state.faulty.find(i=>i.id===id);
   renderPhotosModal(id, inst?inst.item:'');
 }
@@ -3061,6 +3259,7 @@ function certZoomReset() {
   certZoom.s = 1; certZoom.x = 0; certZoom.y = 0;
   certApplyZoom();
 }
+function certOnKey(e) { if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); closeCertViewer(); } }
 function certOnWheel(e) {
   if (!certViewerImg) return;
   e.preventDefault();
@@ -3068,6 +3267,7 @@ function certOnWheel(e) {
 }
 function certOnDbl(e) {
   e.preventDefault(); e.stopPropagation();
+  if (Date.now() - certLastToggle < 600) return; // the touch handler already toggled for this double tap
   certZoomToggle(e.clientX, e.clientY);
 }
 function certOnMouseDown(e) {
@@ -3122,9 +3322,12 @@ function certOnTouchMove(e) {
     certZoom.x = certDrag.ox + (t.clientX - certDrag.x);
     certZoom.y = certDrag.oy + (t.clientY - certDrag.y);
     certApplyZoom();
-    if (certTap && Math.hypot(t.clientX - certTap.x, t.clientY - certTap.y) > 12) certTap.moved = true;
+    if (certTap && Math.hypot(t.clientX - certTap.x, t.clientY - certTap.y) > 14) certTap.moved = true;
   }
 }
+// Double tap: 400 ms window, 60 px apart, and a tap is only a tap if the finger stayed within 14 px,
+// so a slow drag is never mistaken for one. Attached to the whole stage, not just the image, so taps
+// near the edge still count.
 function certOnTouchEnd(e) {
   if (!certViewerImg) return;
   if (e.touches.length < 2) certPinch = null;
@@ -3132,15 +3335,18 @@ function certOnTouchEnd(e) {
     certDrag = null;
     if (certTap && !certTap.moved) {
       const now = Date.now();
-      if (certLastTap && now - certLastTap.t < 320 && Math.hypot(certTap.x - certLastTap.x, certTap.y - certLastTap.y) < 45) {
+      const prev = certLastTap;
+      if (prev && now - prev.t <= 400 && Math.hypot(certTap.x - prev.x, certTap.y - prev.y) < 60) {
         certZoomToggle(certTap.x, certTap.y);
         certLastTap = null;
-      } else certLastTap = { t: now, x: certTap.x, y: certTap.y };
+      } else {
+        certLastTap = { t: now, x: certTap.x, y: certTap.y };
+      }
     }
     certTap = null;
   }
 }
-let certLastTap = null;
+let certLastTap = null, certLastToggle = 0;
 
 function openCertViewer(id, idx) {
   const arr = normPhoto(state.photos[id]);
@@ -3160,10 +3366,10 @@ function openCertViewer(id, idx) {
       <button class="cert-zoom-btn" onclick="certZoomReset()" aria-label="إعادة الحجم">🔎</button>
       <button class="cert-viewer-x" onclick="closeCertViewer()" aria-label="إغلاق">✕</button>
     </div>
-    <div class="cert-viewer-stage" onclick="closeCertViewer()">
+    <div class="cert-viewer-stage">
       <img class="cert-viewer-img" src="${src}" alt="" onclick="event.stopPropagation()" oncontextmenu="return false"/>
     </div>
-    <div class="cert-viewer-hint">اضغط مرتين للتكبير · اسحب بإصبعين أو بعجلة الماوس · اسحب للتحرك</div>
+    <div class="cert-viewer-hint">اضغط مرتين للتكبير · اسحب بإصبعين للتكبير · اسحب للتحرك</div>
     <div class="cert-viewer-actions">
       <button class="cert-btn" onclick="downloadCert()">⬇️ تنزيل</button>
       <button class="cert-btn" onclick="shareCert()">📤 مشاركة</button>
@@ -3175,19 +3381,24 @@ function openCertViewer(id, idx) {
   certZoomBtn = certViewerEl.querySelector('.cert-zoom-btn');
   certZoom.s = 1; certZoom.x = 0; certZoom.y = 0; certDrag = null; certPinch = null; certTap = null; certLastTap = null;
   certApplyZoom();
-  certViewerImg.addEventListener('wheel', certOnWheel, { passive: false });
-  certViewerImg.addEventListener('dblclick', certOnDbl);
-  certViewerImg.addEventListener('mousedown', certOnMouseDown);
-  certViewerImg.addEventListener('touchstart', certOnTouchStart, { passive: true });
-  certViewerImg.addEventListener('touchmove', certOnTouchMove, { passive: false });
-  certViewerImg.addEventListener('touchend', certOnTouchEnd);
-  certViewerImg.addEventListener('touchcancel', certOnTouchEnd);
+  const stage = certViewerEl.querySelector('.cert-viewer-stage');
+  if (stage) {
+    stage.addEventListener('wheel', certOnWheel, { passive: false });
+    stage.addEventListener('dblclick', certOnDbl);
+    stage.addEventListener('mousedown', certOnMouseDown);
+    stage.addEventListener('touchstart', certOnTouchStart, { passive: true });
+    stage.addEventListener('touchmove', certOnTouchMove, { passive: false });
+    stage.addEventListener('touchend', certOnTouchEnd);
+    stage.addEventListener('touchcancel', certOnTouchEnd);
+  }
   document.addEventListener('mousemove', certOnMouseMove);
   document.addEventListener('mouseup', certOnMouseUp);
+  document.addEventListener('keydown', certOnKey);
 }
 function closeCertViewer() {
   document.removeEventListener('mousemove', certOnMouseMove);
   document.removeEventListener('mouseup', certOnMouseUp);
+  document.removeEventListener('keydown', certOnKey);
   if (certViewerEl && certViewerEl.parentNode) certViewerEl.remove();
   certViewerEl = null; certViewerImg = null; certZoomBtn = null;
   certDrag = null; certPinch = null; certTap = null; certLastTap = null;
@@ -4116,6 +4327,7 @@ function showModal(content) {
 function closeModal(e) {
   if (e && e.target!==document.getElementById('modal-overlay')) return;
   document.getElementById('modal-overlay').classList.remove('open');
+  photosModalId = null;
 }
 
 // ========== TOAST ==========
