@@ -1,7 +1,11 @@
 <!DOCTYPE html>
-<!-- v9.10 (2026-12-19): manager view is view-only. Manager mode blocks every data change and every
-     print / PDF / share output; the print stylesheet replaces the page with a plain notice.
-     The admin workflow is unchanged. -->
+<!-- v9.11 (2026-12-19): manager view is a strict viewer. A manager can open only the progress screens
+     (dashboard, monthly list, device search) and read execution status and certificate status; the
+     quote request, certificate request, settings, treasury, print history, transfer, archive, faulty
+     list, device forms, certificate files and every print / PDF / download / share surface are not
+     available to him. Hidden controls and refused functions are UI-level only: they are NOT backend
+     authorization (see the note above the gates). The admin workflow and the treasury feature are
+     unchanged. -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8"/>
@@ -233,6 +237,12 @@ html.cert-open,html.cert-open body{overflow:hidden}
 .empty-text{font-size:12px}
 /* MANAGER BANNER */
 .mgr-banner{background:linear-gradient(135deg,#1565C0,#2196F3);color:#fff;padding:8px 14px;text-align:center;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
+/* manager viewer (v9.11): controls that do not exist for a viewer are hidden, form fields are locked */
+body.mgr-mode [data-mgr-hide]{display:none!important}
+body.mgr-mode input:not(#search-input),body.mgr-mode select,body.mgr-mode textarea{pointer-events:none!important;background:#F5F7FA!important}
+.cert-line{font-size:9px;margin-top:2px;font-weight:700}
+.cert-line.on{color:var(--success-dark)}
+.cert-line.off{color:var(--text3)}
 @media(min-width:600px){
   .stats-grid{grid-template-columns:repeat(3,1fr)}
   .months-grid{grid-template-columns:repeat(4,1fr)}
@@ -281,7 +291,7 @@ html[dir=ltr] .quote-paper{direction:ltr}
 <!-- MAIN APP -->
 <div id="main-app" class="hidden">
   <!-- MANAGER BANNER -->
-  <div id="mgr-banner" class="mgr-banner hidden">👁️ وضع العرض للمدير — قراءة فقط &nbsp;|&nbsp; <span style="cursor:pointer;text-decoration:underline;opacity:.8" onclick="exitManagerView()">خروج ↩</span></div>
+  <div id="mgr-banner" class="mgr-banner hidden">👁️ عرض المدير — مشاهدة بس: مفيش تعديل ولا طباعة ولا تنزيل ولا شهادات &nbsp;|&nbsp; <span style="cursor:pointer;text-decoration:underline;opacity:.8" onclick="exitManagerView()">خروج ↩</span></div>
   
   <!-- HEADER -->
   <div class="app-header">
@@ -291,16 +301,16 @@ html[dir=ltr] .quote-paper{direction:ltr}
       <div id="hdr-sub" class="hdr-sub">ARABCAPS — 2026</div>
       <div id="sync-status" style="font-size:9px;color:var(--text3)">⏳ جاري الاتصال...</div>
       <div id="pending-bar" class="hidden" style="display:inline-block;margin-top:2px;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;background:#FFF3E0;color:#E65100;border:1px solid #FFB74D"></div>
-      <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.10 — عرض المدير للقراءة فقط</div>
+      <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.11 — عرض المدير للعرض فقط</div>
     </div>
     <div class="hdr-actions">
       <button class="icon-btn" id="lang-btn" onclick="toggleLang()" title="Language"><span class="em">🌐</span><span class="ib-label" id="lang-label">EN</span></button>
       <button class="icon-btn" onclick="openView('search')" title="بحث"><span class="em">🔍</span><span class="ib-label">بحث</span></button>
-      <button class="icon-btn" onclick="openView('quote')" title="طلب عرض سعر"><span class="em">📤</span><span class="ib-label">طلب عرض سعر</span></button>
-      <button class="icon-btn" onclick="openView('missingcerts')" title="طلب شهادات لم تأتِ بعد"><span class="em">📸</span><span class="ib-label">طلب شهادات</span></button>
-      <button class="icon-btn" onclick="openView('khazna')" title="الخزنة وتكلفة المعايرة"><span class="em">💰</span><span class="ib-label">الخزنة</span></button>
-      <button class="icon-btn" onclick="openView('history')" title="سجل المطبوعات"><span class="em">🗂️</span><span class="ib-label">سجل الطباعة</span></button>
-      <button class="icon-btn" onclick="printCurrentView()" title="طباعة الصفحة الحالية"><span class="em">🖨️</span><span class="ib-label">طباعة</span></button>
+      <button class="icon-btn" data-mgr-hide onclick="openView('quote')" title="طلب عرض سعر"><span class="em">📤</span><span class="ib-label">طلب عرض سعر</span></button>
+      <button class="icon-btn" data-mgr-hide onclick="openView('missingcerts')" title="طلب شهادات لم تأتِ بعد"><span class="em">📸</span><span class="ib-label">طلب شهادات</span></button>
+      <button class="icon-btn" data-mgr-hide onclick="openView('khazna')" title="الخزنة وتكلفة المعايرة"><span class="em">💰</span><span class="ib-label">الخزنة</span></button>
+      <button class="icon-btn" data-mgr-hide onclick="openView('history')" title="سجل المطبوعات"><span class="em">🗂️</span><span class="ib-label">سجل الطباعة</span></button>
+      <button class="icon-btn" data-mgr-hide onclick="printCurrentView()" title="طباعة الصفحة الحالية"><span class="em">🖨️</span><span class="ib-label">طباعة</span></button>
       <button class="icon-btn" onclick="promptManagerView()" title="تبديل وضع المدير" id="mgr-toggle-btn"><span class="em">👁️</span><span class="ib-label">عرض المدير</span></button>
     </div>
   </div>
@@ -338,16 +348,16 @@ html[dir=ltr] .quote-paper{direction:ltr}
     <button class="nav-item" onclick="openView('monthly',this)" id="nav-monthly">
       <span class="nav-icon">📅</span><span class="nav-label">الجدول</span>
     </button>
-    <button class="nav-item" onclick="openView('transfer',this)" id="nav-transfer">
+    <button class="nav-item" data-mgr-hide onclick="openView('transfer',this)" id="nav-transfer">
       <span class="nav-icon">🔄</span><span class="nav-label">ترحيل</span>
     </button>
-    <button class="nav-item" onclick="openView('faulty',this)" id="nav-faulty">
+    <button class="nav-item" data-mgr-hide onclick="openView('faulty',this)" id="nav-faulty">
       <span class="nav-icon">🔧</span><span class="nav-label">معطلة</span>
     </button>
-    <button class="nav-item" onclick="openView('archive',this)" id="nav-archive">
+    <button class="nav-item" data-mgr-hide onclick="openView('archive',this)" id="nav-archive">
       <span class="nav-icon">📦</span><span class="nav-label">أرشيف</span>
     </button>
-    <button class="nav-item" onclick="openSettingsGuarded(this)" id="nav-settings">
+    <button class="nav-item" data-mgr-hide onclick="openSettingsGuarded(this)" id="nav-settings">
       <span class="nav-icon">⚙️</span><span class="nav-label">إعدادات</span>
     </button>
   </div>
@@ -396,7 +406,7 @@ let fbApplyingRemote = false; // guard against write-loop when applying a remote
 let fbSyncTimer = null;
 let fbAutoMaintenanceDone = false; // run autoMarkPastMonths/autoArchive exactly once, only after real Firebase data has arrived
 let fbAuth = null;
-let fbListenersAttached = false, fbAttaching = false;
+let fbListenersAttached = false, fbAttaching = false, fbAttachedAsManager = false;
 let fbConnected = false;
 const ADMIN_EMAIL = 'admin@arabcaps-cms.app';
 let pendingInst = {}; // unsynced instrument ops, survives reload: id -> 'set' | 'remove'
@@ -522,7 +532,11 @@ async function attachDataListeners() {
 
     fbRef.child('faulty').on('value', (snap) => { state.faulty = objToArr(snap.val()); persistLocalOnly(); rerender(); }, lost('faulty'));
 
-    fbRef.child('photos').on('value', (snap) => {
+    // A viewer session never asks the database for the certificate images or for the saved copies of
+    // printed documents: those nodes are not requested at all while manager view is on. This keeps the
+    // files out of the viewer's browser; it is not authorization — the database rules decide who may
+    // read them (a viewer could still request the node by hand while the rules allow it).
+    if (!state.isManager) fbRef.child('photos').on('value', (snap) => {
       const r = snap.val() || {}; const out = {};
       Object.keys(r).forEach(id => { out[id] = normPhoto(r[id]); });
       // a photo taken on this device that has not reached the server yet must not be wiped by the snapshot
@@ -531,6 +545,7 @@ async function attachDataListeners() {
       Object.keys(out).forEach(id => photoDBPut(id, out[id]));
       persistLocalOnly(); rerender();
     }, lost('photos'));
+    else fbRef.child('photos').off();
 
     fbRef.child('archive').on('value', (snap) => { state.archive = normalizeArchive(snap.val()); persistLocalOnly(); rerender(); }, lost('archive'));
 
@@ -543,10 +558,11 @@ async function attachDataListeners() {
       const r = snap.val(); if (typeof r === 'number') { state.nextId = Math.max(state.nextId, r); persistLocalOnly(); }
     }, lost('nextId'));
 
-    fbRef.child('printHistory').on('value', (snap) => {
+    if (!state.isManager) fbRef.child('printHistory').on('value', (snap) => {
       state.printHistory = objToArr(snap.val()).sort((a, b) => b.id - a.id); persistLocalOnly();
       if (state.currentView === 'history') rerender();
     }, lost('printHistory'));
+    else fbRef.child('printHistory').off();
 
     fbRef.child('priceList').on('value', (snap) => {
       const r = snap.val();
@@ -557,6 +573,7 @@ async function attachDataListeners() {
     }, lost('priceList'));
 
     fbListenersAttached = true;
+    fbAttachedAsManager = !!state.isManager;
   } catch (e) {
     console.warn('attachDataListeners failed:', e);
     reportSyncError('الاتصال بقاعدة البيانات', e);
@@ -597,21 +614,55 @@ function reportSyncOk(label, id) {
 // ===== Targeted sync helpers: each writes ONLY the record that changed. Only the admin account can write;
 // managers (read-only) never queue or send writes. =====
 function writable() { return !state.isManager; }
-// ===== Manager view is view-only (v9.10). Two gates: mgrBlocked() for anything that changes data,
-// outBlocked() for anything that produces a printed / downloaded / shared document. =====
+// ===== Manager view is a strict viewer (v9.11). Three layers, none of them backend security:
+//   1. Screen allowlist: openView() refuses every screen except the progress ones (dashboard, monthly
+//      list, device search), so settings / quote request / certificate request / treasury / print
+//      history / transfer / archive / faulty are not reachable at all.
+//   2. Function gates: mgrBlocked() for anything that changes data, outBlocked() for anything that
+//      prints, downloads or shares, certBlocked() for anything that opens a certificate file.
+//   3. The controls are hidden (data-mgr-hide) and form fields are locked, so nothing looks usable
+//      that would refuse the click.
+// Hiding and refusing run inside the page only. Whoever can open the page still receives the data
+// the page loads, so this is not authorization — the Firebase rules decide what a viewer can read.
 function mgrBlocked() {
   if (!state.isManager) return false;
-  toast('👁️ عرض المدير — قراءة فقط، مفيش تعديل');
+  toast('👁️ عرض المدير — للعرض فقط، مفيش تعديل');
   return true;
 }
 function outBlocked() {
   if (!state.isManager) return false;
-  toast('👁️ عرض المدير — الطباعة والتحميل غير متاحين');
+  toast('👁️ عرض المدير — الطباعة والتحميل والمشاركة مش متاحين');
   return true;
+}
+function certBlocked() {
+  if (!state.isManager) return false;
+  toast('👁️ عرض المدير — ملفات الشهادات مش متاحة، بتشوف بس وصلت ولا لأ');
+  return true;
+}
+const MGR_VIEWS = ['dashboard', 'monthly', 'search'];
+function mgrViewAllowed(name) { return !state.isManager || MGR_VIEWS.indexOf(name) !== -1; }
+// Every form field is locked for a manager. The device search box stays usable on purpose: it filters
+// the list he is allowed to read and writes nothing.
+function lockForms() {
+  if (!state.isManager) return;
+  document.querySelectorAll('#main-app input, #main-app select, #main-app textarea').forEach(el => {
+    if (el.id === 'search-input') return;
+    if (el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') el.disabled = true;
+    else { el.readOnly = true; el.setAttribute('tabindex', '-1'); }
+  });
+  document.querySelectorAll('#main-app [contenteditable]').forEach(el => el.setAttribute('contenteditable', 'false'));
 }
 // Hides every control that prints, downloads, shares or builds a document while manager view is on,
 // and puts it back when the admin logs in. Buttons are hidden for clarity; the functions behind them
 // are blocked above, so hiding is not the only defence.
+// The header mark is the company logo. With no uploaded logo it is the app's ⚙️ glyph, which looks
+// like a Settings button. A viewer has no settings screen at all, so he never sees that mark; a real
+// uploaded company logo is branding and stays visible for both roles.
+function applyLogoForRole() {
+  const el = document.getElementById('hdr-logo');
+  if (!el) return;
+  el.style.display = (state.isManager && !state.settings.companyLogo) ? 'none' : '';
+}
 function applyManagerLocks() {
   const on = !!state.isManager;
   document.body.classList.toggle('mgr-mode', on);
@@ -622,12 +673,21 @@ function applyManagerLocks() {
     if (on) { if (!el.dataset.mgrLocked) { el.dataset.mgrLocked = '1'; el.style.display = 'none'; } }
     else if (el.dataset.mgrLocked) { el.style.display = ''; delete el.dataset.mgrLocked; }
   });
+  lockForms();
+  applyLogoForRole();
 }
-// Ctrl+P / Cmd+P inside manager view: stop it before the browser dialog opens.
+// Ctrl+P / Cmd+P inside manager view: stop it before the browser dialog opens. Typing into any field
+// except the search box is swallowed too, on top of readOnly/disabled.
 document.addEventListener('keydown', e => {
-  if (state.isManager && (e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
-    e.preventDefault(); e.stopPropagation(); outBlocked();
-  }
+  if (!state.isManager) return;
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) { e.preventDefault(); e.stopPropagation(); outBlocked(); return; }
+  const t = e.target;
+  if (t && t.id !== 'search-input' && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) e.preventDefault();
+}, true);
+document.addEventListener('beforeinput', e => {
+  if (!state.isManager) return;
+  const t = e.target;
+  if (t && t.id !== 'search-input' && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) e.preventDefault();
 }, true);
 // Any other route to the browser's print dialog (menu, share sheet, app shortcut) still prints the
 // page, so in manager view the print stylesheet removes the app and leaves a plain notice.
@@ -2028,6 +2088,7 @@ async function init() {
     document.getElementById('login-page').style.display = 'none';
     document.getElementById('main-app').classList.remove('hidden');
     document.getElementById('mgr-banner').classList.toggle('hidden', !state.isManager);
+    applyManagerLocks();
     openView(resume.view || 'dashboard');
     toast('↩️ رجعناك لنفس المكان — كمّل تصوير الشهادة');
     if (resume.id) setTimeout(() => openPhotos(resume.id), 500);
@@ -2411,6 +2472,7 @@ function applyBranding() {
       logoEl.innerHTML = '⚙️';
     }
   }
+  applyLogoForRole();
   const loginLogo = document.getElementById('login-logo');
   if (loginLogo) {
     if (state.settings.companyLogo) {
@@ -2426,11 +2488,19 @@ function applyBranding() {
 function showApp() {
   markSession('admin'); // a real login: this tab may resume a capture after a reload
   clearCaptureResume();
+  state.isManager = false;
   document.getElementById('login-page').style.display='none';
   document.getElementById('main-app').classList.remove('hidden');
-  document.getElementById('mgr-banner').classList.toggle('hidden', !state.isManager);
+  document.getElementById('mgr-banner').classList.add('hidden');
   document.getElementById('pw-input').value='';
   applyBranding();
+  applyManagerLocks();
+  // the tab was a viewer a moment ago: its listeners skipped the certificate images and the print
+  // history, so attach the full set again now that the admin is signed in
+  if (fbAttachedAsManager && fbReady && fbAuth && fbAuth.currentUser) {
+    fbAttachedAsManager = false; fbListenersAttached = false;
+    attachDataListeners();
+  }
   openView('dashboard');
 }
 
@@ -2451,8 +2521,8 @@ function promptManagerView() {
   state.isManager = true;
   applyManagerLocks();
   document.getElementById('mgr-banner').classList.toggle('hidden', !state.isManager);
-  toast('👁️ وضع المدير — قراءة فقط');
-  render(state.currentView);
+  toast('👁️ وضع المدير — عرض بس');
+  openView(mgrViewAllowed(state.currentView) ? state.currentView : 'dashboard');
 }
 
 async function enterManagerView() {
@@ -2460,9 +2530,15 @@ async function enterManagerView() {
   clearCaptureResume();
   state.isManager = true;
   applyManagerLocks();
+  // drop the admin's document listeners before the viewer session: certificate images and saved
+  // printed copies are not requested for a viewer
+  if (fbRef) { try { fbRef.child('photos').off(); fbRef.child('printHistory').off(); } catch (e) {} }
+  fbListenersAttached = false;
   if (fbReady && fbAuth && navigator.onLine && !fbAuth.currentUser) {
     try { await fbAuth.signInAnonymously(); }
     catch (e) { console.warn('anonymous sign-in failed', e); toast('⚠️ تعذّر الاتصال — هتشوف آخر نسخة محفوظة على الجهاز'); }
+  } else if (fbReady && fbAuth && fbAuth.currentUser) {
+    attachDataListeners(); // a session left over on this device: re-attach as a viewer
   }
   document.getElementById('login-page').style.display='none';
   document.getElementById('main-app').classList.remove('hidden');
@@ -2481,6 +2557,7 @@ function exitManagerView() {
 
 // ========== VIEWS ==========
 function openView(name, navEl) {
+  if (!mgrViewAllowed(name)) { toast('👁️ عرض المدير — الصفحة دي مش متاحة في وضع العرض'); return; }
   state.currentView = name;
   document.querySelectorAll('.view').forEach(v=>v.classList.add('hidden'));
   const el = document.getElementById('view-'+name);
@@ -2492,6 +2569,7 @@ function openView(name, navEl) {
 }
 
 function render(name) {
+  if (state.isManager && MGR_VIEWS.indexOf(name) === -1) return; // a viewer can never paint another screen
   const fns = {
     dashboard: renderDashboard,
     monthly: renderMonthly,
@@ -2520,6 +2598,7 @@ function renderDashboard() {
   const due = insts.filter(i=>i.status==='due').length;
   const pending = insts.filter(i=>i.status==='pending').length;
   const faulty = state.faulty.length;
+  const certDone = insts.filter(i=>i.status==='done' && i.certReceived).length;
   const pct = total ? Math.round(done/total*100) : 0;
 
   let months12 = '';
@@ -2561,7 +2640,7 @@ function renderDashboard() {
       <div class="stat-card green" onclick="openViewFilter('search','done')"><div class="stat-label">✅ تم التنفيذ</div><div class="stat-num green">${done}</div><div class="stat-sub">${pct}% مكتمل</div></div>
       <div class="stat-card orange" onclick="openViewFilter('search','due')"><div class="stat-label">⏰ مستحق الشهر</div><div class="stat-num orange">${due}</div><div class="stat-sub">${MONTHS_AR[cm]}</div></div>
       <div class="stat-card red" onclick="openViewFilter('search','late')"><div class="stat-label">⚠️ متأخر</div><div class="stat-num red">${late}</div><div class="stat-sub">يحتاج متابعة</div></div>
-      <div class="stat-card purple" onclick="openView('faulty')"><div class="stat-label">🔧 معطل</div><div class="stat-num purple">${faulty}</div><div class="stat-sub">خارج الخدمة</div></div>
+      <div class="stat-card purple" ${state.isManager?'':'onclick="openView(\'faulty\')"'}><div class="stat-label">🔧 معطل</div><div class="stat-num purple">${faulty}</div><div class="stat-sub">خارج الخدمة</div></div>
       <div class="stat-card gray" onclick="openViewFilter('search','pending')"><div class="stat-label">⏳ لم يتم بعد</div><div class="stat-num">${pending}</div><div class="stat-sub">قادم</div></div>
     </div>
     <div class="card">
@@ -2574,6 +2653,13 @@ function renderDashboard() {
       <div class="card-title">📊 التقدم حسب القسم</div>
       <div>${secRows}</div>
     </div>
+    ${state.isManager?`<div class="card">
+      <div class="card-title">📸 الشهادات</div>
+      <div style="font-size:12px;color:var(--text2);line-height:1.9">
+        وصلت شهادات <b>${certDone}</b> جهاز من <b>${done}</b> جهاز منفّذ.
+        ${done-certDone>0?`<div style="color:var(--danger-dark);font-weight:700">⬜ ${done-certDone} جهاز لسه شهادته مجاتش</div>`:'<div style="color:var(--success-dark);font-weight:700">✅ كل شهادات الأجهزة المنفذة وصلت</div>'}
+      </div>
+    </div>`:''}
   `;
 }
 
@@ -2642,7 +2728,7 @@ function renderMonthly() {
             <button class="btn btn-xs btn-danger" onclick="markFaulty(${inst.id})" title="معطل">🔧</button>
             <button class="btn btn-xs btn-danger" onclick="quickDeleteInst(${inst.id})" title="حذف الجهاز">🗑</button>
           </div>
-        </td>`:'<td></td>'}
+        </td>`:`<td>${certStatusHtml(inst)}</td>`}
       </tr>`).join('');
 
     sectionsHtml += `
@@ -2657,7 +2743,7 @@ function renderMonthly() {
         <div id="sec-${btoa(unescape(encodeURIComponent(sec))).replace(/[^a-zA-Z0-9]/g,'')}" ${isCollapsed?'style="display:none"':''}>
           <div class="tbl-wrap">
             <table>
-              <thead><tr><th>#</th><th>الجهاز</th><th>الكود</th><th>الحالة</th><th>تاريخ التنفيذ</th><th></th></tr></thead>
+              <thead><tr><th>#</th><th>الجهاز</th><th>الكود</th><th>الحالة</th><th>تاريخ التنفيذ</th><th>${isManager?'الشهادة':''}</th></tr></thead>
               <tbody>${rows}</tbody>
             </table>
           </div>
@@ -2915,7 +3001,7 @@ function renderSearch() {
       <td style="font-size:11px;color:var(--text2)">${inst.location || ''}</td>
       <td class="code-cell">${inst.code || ''}</td>
       <td style="font-size:11px;color:var(--text2)">${MONTHS_AR[inst.month]}</td>
-      <td><span class="badge ${STATUS_CFG[inst.status]?.cls||'b-pending'}">${STATUS_CFG[inst.status]?.label||inst.status}</span></td>
+      <td><span class="badge ${STATUS_CFG[inst.status]?.cls||'b-pending'}">${STATUS_CFG[inst.status]?.label||inst.status}</span>${state.isManager?`<div class="cert-line ${inst.certReceived?'on':'off'}">${inst.certReceived?'✅ الشهادة وصلت':'⬜ الشهادة لم تصل'}</div>`:''}</td>
       <td style="font-size:11px;color:var(--success-dark)">${inst.executedDate||'—'}</td>
       ${!state.isManager?`<td><div style="display:flex;gap:3px"><button class="btn btn-xs" onclick="openInstModal(${inst.id})">✏️</button><button class="btn btn-xs btn-danger" onclick="quickDeleteInst(${inst.id})" title="حذف">🗑</button></div></td>`:'<td></td>'}
     </tr>`).join('');
@@ -3220,6 +3306,7 @@ function deleteInst(id) {
 
 // ========== PHOTOS ==========
 function openPhotos(id) {
+  if (certBlocked()) return;
   const inst = state.instruments.find(i=>i.id===id) || state.faulty.find(i=>i.id===id);
   if (!inst) return;
   if (!state.photos[id]) state.photos[id] = [];
@@ -3227,6 +3314,7 @@ function openPhotos(id) {
 }
 
 function renderPhotosModal(id, itemName) {
+  if (certBlocked()) return;
   photosModalId = id;
   const photos = state.photos[id] || [];
   let slots = '';
@@ -3432,6 +3520,7 @@ function certOnTouchEnd(e) {
 let certLastTap = null, certLastToggle = 0;
 
 function openCertViewer(id, idx) {
+  if (certBlocked()) return; // the viewer never opens a certificate file, only its status
   const arr = normPhoto(state.photos[id]);
   const src = arr[idx];
   if (!src) { toast('❗ الصورة غير موجودة'); return; }
@@ -3806,7 +3895,7 @@ function buildArchiveDoc(yr, months) {
   });
   return html;
 }
-function printArchive(yr, months) { openPrintWindow(buildArchiveDoc(yr, months), 'أرشيف ' + yr); }
+function printArchive(yr, months) { if (outBlocked()) return; openPrintWindow(buildArchiveDoc(yr, months), 'أرشيف ' + yr); }
 
 function deleteArchiveMonth(yr, m) {
   if (mgrBlocked()) return;
@@ -4174,7 +4263,7 @@ function renderInstruction() {
     </div></div>
     <div id="instruction-print" class="quote-paper">${buildInstructionDoc()}</div>`;
 }
-function printInstruction() { openPrintWindow(buildInstructionDoc(), 'التعليمة'); }
+function printInstruction() { if (outBlocked()) return; openPrintWindow(buildInstructionDoc(), 'التعليمة'); }
 
 // ========== SETTINGS ==========
 // "Open without a password": his choice, off by default. When it is on the app skips the login
@@ -4303,7 +4392,7 @@ function renderSettings() {
 let settingsUnlocked = false;
 
 function openSettingsGuarded(navEl) {
-  if (state.isManager) { openView('settings', navEl); return; } // managers are read-only anyway, let them view
+  if (state.isManager) { toast('👁️ عرض المدير — الإعدادات مش متاحة'); return; } // the viewer role has no settings screen
   if (settingsUnlocked) { openView('settings', navEl); return; }
   showModal(`
     <div class="modal-title">🔑 كلمة سر الإعدادات</div>
@@ -4521,7 +4610,7 @@ function buildDuplicatesDoc() {
   });
   return html;
 }
-function printDuplicates() { openPrintWindow(buildDuplicatesDoc(), 'المتشابهات'); }
+function printDuplicates() { if (outBlocked()) return; openPrintWindow(buildDuplicatesDoc(), 'المتشابهات'); }
 function _moveDupPhotos(fromId, toId) {
   const has = id => normPhoto(state.photos[id]).some(Boolean);
   if (has(fromId) && !has(toId)) { state.photos[toId] = state.photos[fromId]; syncPhotos(toId); }
@@ -4565,6 +4654,8 @@ function resetAllData() {
 
 // ========== MODAL ==========
 function showModal(content) {
+  // v9.11: every modal in this app is a form or a document copy, so a viewer gets none of them.
+  if (state.isManager) { toast('👁️ عرض المدير — للعرض فقط، مفيش نوافذ تعديل'); return; }
   document.getElementById('modal-content').innerHTML = content;
   document.getElementById('modal-overlay').classList.add('open');
 }
@@ -4586,6 +4677,12 @@ function toast(msg, dur=2500) {
 function hasPhoto(id) {
   const p = state.photos[id];
   return p && p.some(x => x);
+}
+// Read-only certificate status for the viewer: whether it arrived, never the file itself.
+function certStatusHtml(inst) {
+  return inst.certReceived
+    ? '<span class="badge b-done" style="font-size:10px">✅ الشهادة وصلت</span>'
+    : '<span class="badge b-pending" style="font-size:10px">⬜ الشهادة لم تصل</span>';
 }
 
 function renderMissingCerts() {
@@ -4692,6 +4789,7 @@ function previewMissingCerts() {
 }
 
 function printMissingCerts() {
+  if (outBlocked()) return;
   const content = document.getElementById('missingcerts-print');
   if (!content) { previewMissingCerts(); return; }
   openPrintWindow(content.innerHTML, document.title);
@@ -5183,6 +5281,7 @@ function pdfSafeClone(el) {
 })();
 
 function downloadPrintDocx(elId, title) {
+  if (outBlocked()) return;
   const el = document.getElementById(elId);
   if (!el) { toast('❗ اعمل معاينة أولاً'); return; }
   try {
