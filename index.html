@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<!-- v9.11 (2026-12-19): manager view is a strict viewer. A manager can open only the progress screens
-     (dashboard, monthly list, device search) and read execution status and certificate status; the
-     quote request, certificate request, settings, treasury, print history, transfer, archive, faulty
-     list, device forms, certificate files and every print / PDF / download / share surface are not
-     available to him. Hidden controls and refused functions are UI-level only: they are NOT backend
-     authorization (see the note above the gates). The admin workflow and the treasury feature are
-     unchanged. -->
+<!-- v9.12 (2026-12-19): manager view is a spectator view. A manager can open only the progress screens
+     (dashboard, monthly list, device search), read execution status, and OPEN a certificate photo to
+     look at it on screen. He can change nothing: no editing, no saving, no adding or deleting a photo,
+     no printing, no downloading, no sharing, no settings, no quote request, no data entry. Hidden
+     controls and refused functions are UI-level only: they are NOT backend authorization (see the note
+     above the gates). Opening a certificate puts the file in the viewer's browser, so it can still be
+     saved or photographed from there. The admin workflow and the treasury feature are unchanged. -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8"/>
@@ -237,7 +237,7 @@ html.cert-open,html.cert-open body{overflow:hidden}
 .empty-text{font-size:12px}
 /* MANAGER BANNER */
 .mgr-banner{background:linear-gradient(135deg,#1565C0,#2196F3);color:#fff;padding:8px 14px;text-align:center;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
-/* manager viewer (v9.11): controls that do not exist for a viewer are hidden, form fields are locked */
+/* manager viewer (v9.12): controls that do not exist for a viewer are hidden, form fields are locked */
 body.mgr-mode [data-mgr-hide]{display:none!important}
 body.mgr-mode input:not(#search-input),body.mgr-mode select,body.mgr-mode textarea{pointer-events:none!important;background:#F5F7FA!important}
 .cert-line{font-size:9px;margin-top:2px;font-weight:700}
@@ -291,7 +291,7 @@ html[dir=ltr] .quote-paper{direction:ltr}
 <!-- MAIN APP -->
 <div id="main-app" class="hidden">
   <!-- MANAGER BANNER -->
-  <div id="mgr-banner" class="mgr-banner hidden">👁️ عرض المدير — مشاهدة بس: مفيش تعديل ولا طباعة ولا تنزيل ولا شهادات &nbsp;|&nbsp; <span style="cursor:pointer;text-decoration:underline;opacity:.8" onclick="exitManagerView()">خروج ↩</span></div>
+  <div id="mgr-banner" class="mgr-banner hidden">👁️ عرض المدير — مشاهدة بس: تفتح الشهادات وتشوفها، مفيش تعديل ولا حفظ ولا طباعة ولا تنزيل &nbsp;|&nbsp; <span style="cursor:pointer;text-decoration:underline;opacity:.8" onclick="exitManagerView()">خروج ↩</span></div>
   
   <!-- HEADER -->
   <div class="app-header">
@@ -301,7 +301,7 @@ html[dir=ltr] .quote-paper{direction:ltr}
       <div id="hdr-sub" class="hdr-sub">ARABCAPS — 2026</div>
       <div id="sync-status" style="font-size:9px;color:var(--text3)">⏳ جاري الاتصال...</div>
       <div id="pending-bar" class="hidden" style="display:inline-block;margin-top:2px;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;background:#FFF3E0;color:#E65100;border:1px solid #FFB74D"></div>
-      <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.11 — عرض المدير للعرض فقط</div>
+      <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.12 — عرض المدير: مشاهدة بس</div>
     </div>
     <div class="hdr-actions">
       <button class="icon-btn" id="lang-btn" onclick="toggleLang()" title="Language"><span class="em">🌐</span><span class="ib-label" id="lang-label">EN</span></button>
@@ -532,10 +532,10 @@ async function attachDataListeners() {
 
     fbRef.child('faulty').on('value', (snap) => { state.faulty = objToArr(snap.val()); persistLocalOnly(); rerender(); }, lost('faulty'));
 
-    // A viewer session never asks the database for the certificate images or for the saved copies of
-    // printed documents: those nodes are not requested at all while manager view is on. This keeps the
-    // files out of the viewer's browser; it is not authorization — the database rules decide who may
-    // read them (a viewer could still request the node by hand while the rules allow it).
+    // A viewer session does not subscribe to the certificate images or to the saved copies of printed
+    // documents: the whole node is never streamed into his browser. v9.12 fetches a single certificate
+    // on demand, only when he opens that device (mgrFetchPhoto). This is not authorization — the
+    // database rules decide who may read the node.
     if (!state.isManager) fbRef.child('photos').on('value', (snap) => {
       const r = snap.val() || {}; const out = {};
       Object.keys(r).forEach(id => { out[id] = normPhoto(r[id]); });
@@ -614,12 +614,13 @@ function reportSyncOk(label, id) {
 // ===== Targeted sync helpers: each writes ONLY the record that changed. Only the admin account can write;
 // managers (read-only) never queue or send writes. =====
 function writable() { return !state.isManager; }
-// ===== Manager view is a strict viewer (v9.11). Three layers, none of them backend security:
+// ===== Manager view is a spectator view (v9.12). Three layers, none of them backend security:
 //   1. Screen allowlist: openView() refuses every screen except the progress ones (dashboard, monthly
 //      list, device search), so settings / quote request / certificate request / treasury / print
 //      history / transfer / archive / faulty are not reachable at all.
 //   2. Function gates: mgrBlocked() for anything that changes data, outBlocked() for anything that
-//      prints, downloads or shares, certBlocked() for anything that opens a certificate file.
+//      prints, downloads or shares. Opening a certificate to look at it is allowed; adding, replacing
+//      or deleting a photo stays behind mgrBlocked(), like every other change.
 //   3. The controls are hidden (data-mgr-hide) and form fields are locked, so nothing looks usable
 //      that would refuse the click.
 // Hiding and refusing run inside the page only. Whoever can open the page still receives the data
@@ -632,11 +633,6 @@ function mgrBlocked() {
 function outBlocked() {
   if (!state.isManager) return false;
   toast('👁️ عرض المدير — الطباعة والتحميل والمشاركة مش متاحين');
-  return true;
-}
-function certBlocked() {
-  if (!state.isManager) return false;
-  toast('👁️ عرض المدير — ملفات الشهادات مش متاحة، بتشوف بس وصلت ولا لأ');
   return true;
 }
 const MGR_VIEWS = ['dashboard', 'monthly', 'search'];
@@ -2530,8 +2526,8 @@ async function enterManagerView() {
   clearCaptureResume();
   state.isManager = true;
   applyManagerLocks();
-  // drop the admin's document listeners before the viewer session: certificate images and saved
-  // printed copies are not requested for a viewer
+  // drop the admin's document listeners before the viewer session: certificate images and saved printed
+  // copies are not streamed to a viewer; a single certificate is fetched when he opens that device
   if (fbRef) { try { fbRef.child('photos').off(); fbRef.child('printHistory').off(); } catch (e) {} }
   fbListenersAttached = false;
   if (fbReady && fbAuth && navigator.onLine && !fbAuth.currentUser) {
@@ -3001,7 +2997,7 @@ function renderSearch() {
       <td style="font-size:11px;color:var(--text2)">${inst.location || ''}</td>
       <td class="code-cell">${inst.code || ''}</td>
       <td style="font-size:11px;color:var(--text2)">${MONTHS_AR[inst.month]}</td>
-      <td><span class="badge ${STATUS_CFG[inst.status]?.cls||'b-pending'}">${STATUS_CFG[inst.status]?.label||inst.status}</span>${state.isManager?`<div class="cert-line ${inst.certReceived?'on':'off'}">${inst.certReceived?'✅ الشهادة وصلت':'⬜ الشهادة لم تصل'}</div>`:''}</td>
+      <td><span class="badge ${STATUS_CFG[inst.status]?.cls||'b-pending'}">${STATUS_CFG[inst.status]?.label||inst.status}</span>${state.isManager?`<div class="cert-line ${inst.certReceived?'on':'off'}" onclick="event.stopPropagation();viewerOpenPhotos(${inst.id})" style="cursor:pointer;text-decoration:underline">${inst.certReceived?'✅ الشهادة وصلت':'⬜ الشهادة لم تصل'} · 👁️ عرض</div>`:''}</td>
       <td style="font-size:11px;color:var(--success-dark)">${inst.executedDate||'—'}</td>
       ${!state.isManager?`<td><div style="display:flex;gap:3px"><button class="btn btn-xs" onclick="openInstModal(${inst.id})">✏️</button><button class="btn btn-xs btn-danger" onclick="quickDeleteInst(${inst.id})" title="حذف">🗑</button></div></td>`:'<td></td>'}
     </tr>`).join('');
@@ -3306,39 +3302,63 @@ function deleteInst(id) {
 
 // ========== PHOTOS ==========
 function openPhotos(id) {
-  if (certBlocked()) return;
   const inst = state.instruments.find(i=>i.id===id) || state.faulty.find(i=>i.id===id);
   if (!inst) return;
   if (!state.photos[id]) state.photos[id] = [];
   renderPhotosModal(id, inst.item);
 }
 
+// v9.12: a viewer opens the certificate he is looking at. A manager session does not subscribe to the
+// whole photos node (attachDataListeners skips it), so the one file he asks for is fetched on demand and
+// then kept in this device's cache. Read only: nothing is written back to the database.
+async function mgrFetchPhoto(id) {
+  if (normPhoto(state.photos[id]).some(Boolean)) return true;
+  if (fbRef && fbReady && navigator.onLine) {
+    try {
+      const snap = await fbRef.child('photos').child(String(id)).once('value');
+      const arr = normPhoto(snap.val());
+      if (arr.some(Boolean)) { state.photos[id] = arr; photoDBPut(id, arr); return true; }
+    } catch (e) { console.warn('viewer photo fetch failed', e); }
+  }
+  return false;
+}
+async function viewerOpenPhotos(id) {
+  if (!state.isManager) { openPhotos(id); return; }
+  const got = await mgrFetchPhoto(id);
+  if (!got) { toast('ℹ️ مفيش صورة شهادة محفوظة للجهاز ده'); return; }
+  openPhotos(id);
+}
+
 function renderPhotosModal(id, itemName) {
-  if (certBlocked()) return;
   photosModalId = id;
+  const viewer = !!state.isManager; // a viewer gets the pictures and nothing that changes them
   const photos = state.photos[id] || [];
   let slots = '';
   for (let i=0; i<4; i++) {
     if (photos[i]) {
       slots += `<div class="photo-slot">
         <img src="${photos[i]}" alt="شهادة ${i+1}" onclick="event.stopPropagation();openCertViewer(${id},${i})" oncontextmenu="return false"/>
-        <button class="photo-del" onclick="event.stopPropagation();delPhoto(${id},${i})">✕</button>
+        ${viewer ? '' : `<button class="photo-del" onclick="event.stopPropagation();delPhoto(${id},${i})">✕</button>`}
       </div>`;
-    } else {
+    } else if (!viewer) {
       slots += `<div class="photo-slot" onclick="addPhoto(${id},${i})">
         <span style="font-size:20px">📷</span>
         <span>إضافة</span>
       </div>`;
     }
   }
+  if (!slots) slots = '<div style="grid-column:1/-1;text-align:center;font-size:12px;color:var(--text3);padding:14px">مفيش صور شهادة محفوظة للجهاز ده</div>';
+  const hint = viewer
+    ? 'اضغط على الصورة تشوفها بالحجم الكامل — عرض بس، مفيش إضافة ولا حذف'
+    : 'اضغط على الإطار لإضافة صورة — يمكن إضافة حتى 4 صور';
   showModal(`
     <div class="modal-title">📷 شهادات المعايرة — ${itemName}</div>
     <div class="photo-grid">${slots}</div>
-    <div style="margin-top:10px;font-size:11px;color:var(--text3);text-align:center">اضغط على الإطار لإضافة صورة — يمكن إضافة حتى 4 صور</div>
+    <div style="margin-top:10px;font-size:11px;color:var(--text3);text-align:center">${hint}</div>
     <div class="modal-footer">
       <button class="btn btn-block" onclick="closeModal()">إغلاق</button>
     </div>
-  `);
+  `, viewer);
 }
 
 function compressImage(dataUrl, maxW, q, whiteBg) {
@@ -3520,7 +3540,8 @@ function certOnTouchEnd(e) {
 let certLastTap = null, certLastToggle = 0;
 
 function openCertViewer(id, idx) {
-  if (certBlocked()) return; // the viewer never opens a certificate file, only its status
+  // v9.12: a viewer opens the certificate and looks at it. The download and share buttons are not
+  // rendered for him at all, and downloadCert()/shareCert() refuse anyway.
   const arr = normPhoto(state.photos[id]);
   const src = arr[idx];
   if (!src) { toast('❗ الصورة غير موجودة'); return; }
@@ -3543,8 +3564,8 @@ function openCertViewer(id, idx) {
     </div>
     <div class="cert-viewer-hint">اضغط مرتين للتكبير · اسحب بإصبعين للتكبير · اسحب للتحرك</div>
     <div class="cert-viewer-actions">
-      <button class="cert-btn" onclick="downloadCert()">⬇️ تنزيل</button>
-      <button class="cert-btn" onclick="shareCert()">📤 مشاركة</button>
+      ${state.isManager ? '' : `<button class="cert-btn" onclick="downloadCert()">⬇️ تنزيل</button>
+      <button class="cert-btn" onclick="shareCert()">📤 مشاركة</button>`}
       <button class="cert-btn cert-btn-ghost" onclick="closeCertViewer()">إغلاق</button>
     </div>`;
   document.body.appendChild(certViewerEl);
@@ -4653,9 +4674,10 @@ function resetAllData() {
 }
 
 // ========== MODAL ==========
-function showModal(content) {
-  // v9.11: every modal in this app is a form or a document copy, so a viewer gets none of them.
-  if (state.isManager) { toast('👁️ عرض المدير — للعرض فقط، مفيش نوافذ تعديل'); return; }
+function showModal(content, viewerAllowed) {
+  // v9.12: every modal in this app is a form or a document copy except the certificate photos window,
+  // which a viewer may open read only. It is the only caller that passes viewerAllowed.
+  if (state.isManager && !viewerAllowed) { toast('👁️ عرض المدير — للعرض فقط، مفيش نوافذ تعديل'); return; }
   document.getElementById('modal-content').innerHTML = content;
   document.getElementById('modal-overlay').classList.add('open');
 }
@@ -4678,11 +4700,13 @@ function hasPhoto(id) {
   const p = state.photos[id];
   return p && p.some(x => x);
 }
-// Read-only certificate status for the viewer: whether it arrived, never the file itself.
+// Certificate status for the viewer, plus the way in to look at the file itself (v9.12).
 function certStatusHtml(inst) {
-  return inst.certReceived
+  const st = inst.certReceived
     ? '<span class="badge b-done" style="font-size:10px">✅ الشهادة وصلت</span>'
     : '<span class="badge b-pending" style="font-size:10px">⬜ الشهادة لم تصل</span>';
+  if (!state.isManager) return st;
+  return st + `<div><button class="btn btn-xs" style="margin-top:4px;font-size:10px" onclick="event.stopPropagation();viewerOpenPhotos(${inst.id})" title="عرض الشهادة">👁️ عرض الشهادة</button></div>`;
 }
 
 function renderMissingCerts() {
