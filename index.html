@@ -1,4 +1,7 @@
 <!DOCTYPE html>
+<!-- v9.10 (2026-12-19): manager view is view-only. Manager mode blocks every data change and every
+     print / PDF / share output; the print stylesheet replaces the page with a plain notice.
+     The admin workflow is unchanged. -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8"/>
@@ -251,8 +254,15 @@ html.cert-open,html.cert-open body{overflow:hidden}
 html[dir=ltr] body{direction:ltr}
 html[dir=ltr] .quote-paper{direction:ltr}
 </style>
+<style>
+@media print{
+  body.mgr-mode #login-page, body.mgr-mode #main-app{display:none!important}
+  body.mgr-mode #mgr-print-note{display:block!important}
+}
+</style>
 </head>
 <body>
+<div id="mgr-print-note" style="display:none;padding:60px 30px;text-align:center;font-size:18px;font-weight:700;font-family:Cairo,system-ui,sans-serif">👁️ عرض المدير — الطباعة غير متاحة</div>
 
 <!-- LOGIN -->
 <div id="login-page" class="login-page">
@@ -281,7 +291,7 @@ html[dir=ltr] .quote-paper{direction:ltr}
       <div id="hdr-sub" class="hdr-sub">ARABCAPS — 2026</div>
       <div id="sync-status" style="font-size:9px;color:var(--text3)">⏳ جاري الاتصال...</div>
       <div id="pending-bar" class="hidden" style="display:inline-block;margin-top:2px;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;background:#FFF3E0;color:#E65100;border:1px solid #FFB74D"></div>
-      <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.9 — شعار الشركة في كل الملفات</div>
+      <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.10 — عرض المدير للقراءة فقط</div>
     </div>
     <div class="hdr-actions">
       <button class="icon-btn" id="lang-btn" onclick="toggleLang()" title="Language"><span class="em">🌐</span><span class="ib-label" id="lang-label">EN</span></button>
@@ -555,7 +565,7 @@ async function attachDataListeners() {
 
 let flushing = false;
 function flushPendingInst() {
-  if (!canWrite()) return;
+  if (!writable() || !canWrite()) return;
   const toSet = [];
   Object.keys(pendingInst).forEach(id => {
     if (pendingInst[id] === 'set') {
@@ -587,6 +597,42 @@ function reportSyncOk(label, id) {
 // ===== Targeted sync helpers: each writes ONLY the record that changed. Only the admin account can write;
 // managers (read-only) never queue or send writes. =====
 function writable() { return !state.isManager; }
+// ===== Manager view is view-only (v9.10). Two gates: mgrBlocked() for anything that changes data,
+// outBlocked() for anything that produces a printed / downloaded / shared document. =====
+function mgrBlocked() {
+  if (!state.isManager) return false;
+  toast('👁️ عرض المدير — قراءة فقط، مفيش تعديل');
+  return true;
+}
+function outBlocked() {
+  if (!state.isManager) return false;
+  toast('👁️ عرض المدير — الطباعة والتحميل غير متاحين');
+  return true;
+}
+// Hides every control that prints, downloads, shares or builds a document while manager view is on,
+// and puts it back when the admin logs in. Buttons are hidden for clarity; the functions behind them
+// are blocked above, so hiding is not the only defence.
+function applyManagerLocks() {
+  const on = !!state.isManager;
+  document.body.classList.toggle('mgr-mode', on);
+  const OUT = /print|Print|Pdf|pdf|share|Share|download|Download|preview|Preview|export|Export/;
+  document.querySelectorAll('[onclick]').forEach(el => {
+    const code = el.getAttribute('onclick') || '';
+    if (!OUT.test(code)) return;
+    if (on) { if (!el.dataset.mgrLocked) { el.dataset.mgrLocked = '1'; el.style.display = 'none'; } }
+    else if (el.dataset.mgrLocked) { el.style.display = ''; delete el.dataset.mgrLocked; }
+  });
+}
+// Ctrl+P / Cmd+P inside manager view: stop it before the browser dialog opens.
+document.addEventListener('keydown', e => {
+  if (state.isManager && (e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+    e.preventDefault(); e.stopPropagation(); outBlocked();
+  }
+}, true);
+// Any other route to the browser's print dialog (menu, share sheet, app shortcut) still prints the
+// page, so in manager view the print stylesheet removes the app and leaves a plain notice.
+window.addEventListener('beforeprint', () => { if (state.isManager) document.body.classList.add('mgr-mode'); });
+
 function syncInstrument(inst) {
   if (!inst || !writable()) return;
   pendingInst[inst.id] = 'set'; savePending();
@@ -2051,6 +2097,7 @@ function autoArchive() {
 
 // ========== STORAGE ==========
 function persistLocalOnly() {
+  if (state.isManager) return; // manager view never writes anything to this device
   try {
     const data = { instruments: state.instruments, faulty: state.faulty, archive: state.archive, settings: state.settings, nextId: state.nextId, printHistory: state.printHistory, priceList: state.priceList };
     localStorage.setItem('arabcaps_cms_v3', JSON.stringify(data));
@@ -2163,6 +2210,7 @@ function clearCaptureResume() { try { localStorage.removeItem(RESUME_KEY); } cat
 let camStream = null, camFacing = 'environment', camTarget = null, camEl = null;
 
 function addPhoto(id, idx) {
+  if (mgrBlocked()) return;
   setCaptureResume(id, idx);
   const canCamera = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) &&
     (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
@@ -2170,6 +2218,7 @@ function addPhoto(id, idx) {
   else pickPhotoFile(id, idx);                 // no camera API (or plain http): the phone's own chooser
 }
 function pickPhotoFile(id, idx) {
+  if (mgrBlocked()) return;
   setCaptureResume(id, idx);
   const input = document.createElement('input');
   input.type = 'file'; input.accept = 'image/*'; input.capture = 'environment';
@@ -2188,6 +2237,7 @@ function readPhotoFile(file, id, idx) {
   reader.readAsDataURL(file);
 }
 async function applyCapturedPhoto(id, idx, dataUrl) {
+  if (mgrBlocked()) return;
   const small = await compressImage(dataUrl, PHOTO_MAX_W, PHOTO_QUALITY, true);
   if (!state.photos[id]) state.photos[id] = [];
   state.photos[id] = normPhoto(state.photos[id]);
@@ -2395,10 +2445,13 @@ function doLogout() {
 }
 
 function promptManagerView() {
-  if (state.isManager && !isAdminUser()) { toast('🔒 للتعديل: اخرج وادخل بكلمة السر'); return; }
-  state.isManager = !state.isManager;
+  // Leaving manager view is a permission change: it needs the admin password, even on a device whose
+  // Firebase session is still the admin's. Before this, one click here turned a manager into the admin.
+  if (state.isManager) { toast('🔒 للتعديل: اخرج وادخل بكلمة السر'); exitManagerView(); return; }
+  state.isManager = true;
+  applyManagerLocks();
   document.getElementById('mgr-banner').classList.toggle('hidden', !state.isManager);
-  toast(state.isManager ? '👁️ وضع المدير — قراءة فقط' : '✅ تم الخروج من وضع المدير');
+  toast('👁️ وضع المدير — قراءة فقط');
   render(state.currentView);
 }
 
@@ -2406,6 +2459,7 @@ async function enterManagerView() {
   markSession('mgr');
   clearCaptureResume();
   state.isManager = true;
+  applyManagerLocks();
   if (fbReady && fbAuth && navigator.onLine && !fbAuth.currentUser) {
     try { await fbAuth.signInAnonymously(); }
     catch (e) { console.warn('anonymous sign-in failed', e); toast('⚠️ تعذّر الاتصال — هتشوف آخر نسخة محفوظة على الجهاز'); }
@@ -2422,6 +2476,7 @@ function exitManagerView() {
   document.getElementById('main-app').classList.add('hidden');
   document.getElementById('login-page').style.display='flex';
   document.getElementById('mgr-banner').classList.add('hidden');
+  applyManagerLocks();
 }
 
 // ========== VIEWS ==========
@@ -2452,6 +2507,7 @@ function render(name) {
     khazna: renderKhazna
   };
   if (fns[name]) fns[name]();
+  applyManagerLocks();
 }
 
 // ========== DASHBOARD ==========
@@ -2645,6 +2701,7 @@ function toggleSection(name) {
 }
 
 function markDone(id, date) {
+  if (mgrBlocked()) return;
   const inst = state.instruments.find(i=>i.id===id);
   if (!inst) return;
   if (date) { inst.status='done'; inst.executedDate=date; }
@@ -2675,6 +2732,7 @@ function markMonthDone(m) {
 
 // The selection dialog: execute only some of the month's devices.
 function openMonthBatch(m) {
+  if (mgrBlocked()) return;
   const cy = state.settings.currentYear;
   const mInsts = state.instruments.filter(i=>i.month===m && i.year===cy && i.status!=='faulty');
   const done = mInsts.filter(i=>i.status==='done').length;
@@ -2764,6 +2822,7 @@ function batchToggleDone() {
 }
 
 function applyBatchMark() {
+  if (mgrBlocked()) return;
   const date = document.getElementById('batch-date').value;
   const cy = state.settings.currentYear;
   const m = window._batchMonth;
@@ -2786,6 +2845,7 @@ function applyBatchMark() {
 }
 
 function toggleCertReceived(id) {
+  if (mgrBlocked()) return;
   const inst = state.instruments.find(i=>i.id===id);
   if (!inst) return;
   inst.certReceived = !inst.certReceived;
@@ -2794,6 +2854,7 @@ function toggleCertReceived(id) {
 }
 
 function markFaulty(id) {
+  if (mgrBlocked()) return;
   const inst = state.instruments.find(i=>i.id===id);
   if (!inst || !confirm(`تأكيد وضع "${inst.item}" كمعطل؟`)) return;
   inst.status = 'faulty';
@@ -2945,6 +3006,7 @@ function openAddInst(month) {
 }
 
 function saveNewInst() {
+  if (mgrBlocked()) return;
   let section = document.getElementById('fi-section').value;
   if (section==='__new__') section = document.getElementById('fi-newsec').value.trim();
   const item = document.getElementById('fi-item').value.trim();
@@ -3105,6 +3167,7 @@ function openInstModal(id) {
 }
 
 function saveEditInst(id) {
+  if (mgrBlocked()) return;
   const inst = state.instruments.find(i=>i.id===id);
   if (!inst) return;
   const old = { section: inst.section, item: inst.item, code: inst.code||'', location: inst.location||'', serial: inst.serial||'', typeId: inst.typeId };
@@ -3140,6 +3203,7 @@ function saveEditInst(id) {
 }
 
 function quickDeleteInst(id) {
+  if (mgrBlocked()) return;
   const inst = state.instruments.find(i=>i.id===id);
   if (!inst) return;
   if (!confirm(`حذف "${inst.item}" (${inst.code}) نهائياً؟`)) return;
@@ -3148,6 +3212,7 @@ function quickDeleteInst(id) {
 }
 
 function deleteInst(id) {
+  if (mgrBlocked()) return;
   if (!confirm('حذف هذا الجهاز نهائياً؟')) return;
   state.instruments = state.instruments.filter(i=>i.id!==id);
   saveToStorage(); removeInstrumentRemote(id); closeModal(); render(state.currentView); toast('🗑 تم الحذف');
@@ -3208,6 +3273,7 @@ function compressImage(dataUrl, maxW, q, whiteBg) {
 // addPhoto / pickPhotoFile / applyCapturedPhoto live in the CAMERA CAPTURE section above.
 
 function delPhoto(id, idx) {
+  if (mgrBlocked()) return;
   if (!state.photos[id]) return;
   state.photos[id][idx] = null;
   pendingPhotos[id] = true; savePendingPhotos();
@@ -3423,6 +3489,7 @@ function closeCertViewer() {
   document.documentElement.classList.remove('cert-open');
 }
 function downloadCert() {
+  if (outBlocked()) return;
   if (!certViewerSrc) return;
   const a = document.createElement('a');
   a.href = certViewerSrc;
@@ -3432,6 +3499,7 @@ function downloadCert() {
   toast('✅ تم تنزيل الصورة');
 }
 async function shareCert() {
+  if (outBlocked()) return;
   if (!certViewerSrc) return;
   try {
     const blob = await (await fetch(certViewerSrc)).blob();
@@ -3537,6 +3605,7 @@ function selectAllTransfer() {
 }
 
 function doTransfer() {
+  if (mgrBlocked()) return;
   if (transferSelected.size===0) { toast('❗ لم تحدد أي جهاز'); return; }
   const toMonth = parseInt(document.getElementById('tr-to').value);
   const fromMonth = transferFrom || state.currentMonth;
@@ -3598,6 +3667,7 @@ function renderFaulty() {
 }
 
 function restoreFromFaulty(id) {
+  if (mgrBlocked()) return;
   const inst = state.faulty.find(i=>i.id===id);
   if (!inst || !confirm(`استعادة "${inst.item}" للتعليمة؟`)) return;
   inst.status = 'pending'; inst.executedDate='';
@@ -3607,6 +3677,7 @@ function restoreFromFaulty(id) {
 }
 
 function deleteFaulty(id) {
+  if (mgrBlocked()) return;
   if (!confirm('حذف نهائي؟')) return;
   state.faulty = state.faulty.filter(i=>i.id!==id);
   saveToStorage(); removeFaultyRemote(id); renderFaulty(); toast('🗑 تم الحذف');
@@ -3738,18 +3809,21 @@ function buildArchiveDoc(yr, months) {
 function printArchive(yr, months) { openPrintWindow(buildArchiveDoc(yr, months), 'أرشيف ' + yr); }
 
 function deleteArchiveMonth(yr, m) {
+  if (mgrBlocked()) return;
   if (!confirm(`حذف أرشيف ${MONTHS_AR[m]} ${yr}؟`)) return;
   if (state.archive[yr]) delete state.archive[yr][m];
   saveToStorage(); syncArchiveYear(yr); renderArchive(); toast('🗑 تم حذف الشهر من الأرشيف');
 }
 
 function deleteArchiveYear(yr) {
+  if (mgrBlocked()) return;
   if (!confirm(`حذف كل أرشيف سنة ${yr}؟`)) return;
   delete state.archive[yr];
   saveToStorage(); removeArchiveYear(yr); renderArchive(); toast('🗑 تم حذف السنة من الأرشيف');
 }
 
 function addNewYear() {
+  if (mgrBlocked()) return;
   const newYear = state.settings.currentYear + 1;
   if (!confirm(`إضافة سنة ${newYear}؟ سيتم ترحيل بيانات ${state.settings.currentYear} إلى الأرشيف.`)) return;
   // Archive current year
@@ -3921,6 +3995,7 @@ function docLetterhead(companyName, extraHtml, logoH) {
 }
 
 function previewQuote() {
+  if (mgrBlocked()) return;
   const company = document.getElementById('q-company').value.trim() || 'شركة المعايرة';
   const officer = document.getElementById('q-officer').value.trim();
   const deputy = (document.getElementById('q-deputy') || {value:''}).value.trim();
@@ -3994,6 +4069,7 @@ const PRINT_CSS = `
   .sig-tbl{break-inside:avoid;page-break-inside:avoid}
 `;
 function openPrintWindow(innerHtml, title) {
+  if (outBlocked()) return;
   const win = window.open('', '', 'width=800,height=600');
   if (!win) { toast('❗ المتصفح منع نافذة الطباعة — اسمح بالنوافذ المنبثقة'); return; }
   const _dir = document.documentElement.dir || 'rtl';
@@ -4003,6 +4079,7 @@ function openPrintWindow(innerHtml, title) {
   setTimeout(() => { win.print(); win.close(); }, 250);
 }
 function printCurrentView() {
+  if (outBlocked()) return;
   const v = state.currentView;
   if (v === 'instruction') return printInstruction();
   if (v === 'quote') return printQuote();
@@ -4106,7 +4183,7 @@ function printInstruction() { openPrintWindow(buildInstructionDoc(), 'التعل
 // written to the synced settings, so turning it on here changes nothing on any other phone.
 const NO_PASSWORD_KEY = 'arabcaps_no_password';
 function noPasswordOn() { try { return localStorage.getItem(NO_PASSWORD_KEY) === '1'; } catch (e) { return false; } }
-function setNoPassword(on) { try { if (on) localStorage.setItem(NO_PASSWORD_KEY, '1'); else localStorage.removeItem(NO_PASSWORD_KEY); } catch (e) {} }
+function setNoPassword(on) { if (mgrBlocked()) return; try { if (on) localStorage.setItem(NO_PASSWORD_KEY, '1'); else localStorage.removeItem(NO_PASSWORD_KEY); } catch (e) {} }
 function toggleNoPassword() {
   if (state.isManager) return;
   const on = !noPasswordOn();
@@ -4326,6 +4403,7 @@ function showChangePassword(type) {
 }
 
 async function confirmChangePassword(type) {
+  if (mgrBlocked()) return;
   const pw1 = document.getElementById('new-pw1').value;
   const pw2 = document.getElementById('new-pw2').value;
   const err = document.getElementById('pw-change-err');
@@ -4347,6 +4425,7 @@ async function confirmChangePassword(type) {
 
 // Undo all transfers: put every device back in its ORIGINAL month. Touches only month/status/executedDate. Never deletes anything.
 function restoreOriginalMonths() {
+  if (mgrBlocked()) return;
   const cy = state.settings.currentYear;
   const cm = new Date().getMonth() + 1;
   const key = (sec, item, code) => [sec, item, code || ''].join('||');
@@ -4400,6 +4479,7 @@ function findDuplicateGroups() {
     .sort((a, b) => (a[0].section + a[0].item).localeCompare(b[0].section + b[0].item));
 }
 function openDuplicates() {
+  if (mgrBlocked()) return;
   if (!writable()) { toast('❗ وضع العرض للمدير — للقراءة فقط'); return; }
   const groups = findDuplicateGroups();
   const hasPh = id => normPhoto(state.photos[id]).some(Boolean);
@@ -4448,6 +4528,7 @@ function _moveDupPhotos(fromId, toId) {
   if (state.photos[fromId]) { delete state.photos[fromId]; syncPhotos(fromId); }
 }
 function keepOnlyHere(id) {
+  if (mgrBlocked()) return;
   const keep = state.instruments.find(i => i.id === id); if (!keep) return;
   const g = findDuplicateGroups().find(gr => gr.some(i => i.id === id)); if (!g) return;
   const others = g.filter(i => i.id !== id);
@@ -4462,6 +4543,7 @@ function keepOnlyHere(id) {
   render(state.currentView); openDuplicates(); toast(`🗑 اتحذف ${ids.length} نسخة`);
 }
 function deleteDuplicateOne(id) {
+  if (mgrBlocked()) return;
   const inst = state.instruments.find(i => i.id === id); if (!inst) return;
   const g = findDuplicateGroups().find(gr => gr.some(i => i.id === id));
   if (!g || g.length < 2) return;
@@ -4547,6 +4629,7 @@ function renderMissingCerts() {
 }
 
 function previewMissingCerts() {
+  if (mgrBlocked()) return;
   const company = document.getElementById('mc-company').value.trim() || 'شركة المعايرة';
   const officer = document.getElementById('mc-officer').value.trim();
   const deputy = (document.getElementById('mc-deputy') || {value:''}).value.trim();
@@ -4649,6 +4732,7 @@ function showCompanySettings() {
 }
 
 function uploadCompanyLogo() {
+  if (mgrBlocked()) return;
   const input = document.createElement('input');
   input.type = 'file'; input.accept = 'image/*';
   input.onchange = e => {
@@ -4668,6 +4752,7 @@ function uploadCompanyLogo() {
 }
 
 function removeCompanyLogo() {
+  if (mgrBlocked()) return;
   state.settings.companyLogo = '';
   saveToStorage(); syncSettings();
   applyBranding();
@@ -4675,6 +4760,7 @@ function removeCompanyLogo() {
 }
 
 function saveCompanySettings() {
+  if (mgrBlocked()) return;
   state.settings.companyName = document.getElementById('cs-name').value.trim() || 'ARABCAPS';
   state.settings.firebaseConfig = document.getElementById('cs-firebase').value.trim();
   saveToStorage(); syncSettings();
@@ -4851,6 +4937,7 @@ function previewUploadedFile() {
 }
 
 function confirmUploadInstruction() {
+  if (mgrBlocked()) return;
   if (!pendingUploadData || !pendingUploadData.length) return;
   if (!confirm(`تأكيد استبدال كل الأجهزة الحالية بـ ${pendingUploadData.length} جهاز جديد؟`)) return;
 
@@ -5243,6 +5330,7 @@ async function pdfRenderPages(pages, filename) {
 }
 
 function pdfLegacyExport(el, title) { // no html2canvas on this device: fall back to the old one-shot export
+  if (outBlocked()) return;
   const opt = {
     margin: PDF_MARGIN_MM,
     filename: `${title}_${new Date().toISOString().split('T')[0]}.pdf`,
@@ -5262,6 +5350,7 @@ function pdfLegacyExport(el, title) { // no html2canvas on this device: fall bac
 }
 
 async function downloadPrintPdf(elId, title) {
+  if (outBlocked()) return;
   const el = document.getElementById(elId);
   if (!el) { toast('❗ اعمل معاينة أولاً'); return; }
   if (typeof html2pdf === 'undefined') { toast('❌ تعذر تحميل أداة PDF — تأكد من الاتصال بالإنترنت'); return; }
@@ -5283,6 +5372,7 @@ async function downloadPrintPdf(elId, title) {
 }
 
 async function sharePrint(elId, title) {
+  if (outBlocked()) return;
   const el = document.getElementById(elId);
   if (!el) { toast('❗ اعمل معاينة أولاً'); return; }
   savePrintHistory(title, el.innerHTML);
@@ -5304,6 +5394,7 @@ function histContent(html) {
   return logo ? html.split(HIST_LOGO).join(logo) : html.replace(/<img[^>]*__COMPANY_LOGO__[^>]*>/g, '');
 }
 function savePrintHistory(title, htmlContent) {
+  if (mgrBlocked()) return;
   if (!state.printHistory) state.printHistory = [];
   const logo = state.settings.companyLogo;
   const entry = {
@@ -5357,6 +5448,7 @@ function viewHistoryItem(id) {
 }
 
 function clearPrintHistory() {
+  if (mgrBlocked()) return;
   if (!confirm('مسح كل سجل المطبوعات؟')) return;
   state.printHistory = [];
   saveToStorage(); clearPrintHistoryRemote(); renderHistory(); toast('🗑 تم مسح السجل');
@@ -5468,18 +5560,21 @@ function resolveType(inst) { return deviceFamily(inst); }
 function hiddenFamilyIds() { return Array.isArray(state.settings.hiddenFamilies) ? state.settings.hiddenFamilies : []; }
 function isFamilyHidden(id) { return !!id && hiddenFamilyIds().indexOf(id) !== -1; }
 function setFamilyHidden(id, hide) {
+  if (mgrBlocked()) return;
   const list = hiddenFamilyIds().filter(k => k !== id);
   if (hide) list.push(id);
   state.settings.hiddenFamilies = list;
   persistLocalOnly(); syncSettings();
 }
 function restoreHiddenFamily(id) {
+  if (mgrBlocked()) return;
   setFamilyHidden(id, false);
   const added = syncFamilyPrices();
   if (typeof renderKhazna === 'function') renderKhazna();
   toast(added ? '✅ رجع النوع' : '✅ رجع النوع');
 }
 function restoreHiddenFamilies() {
+  if (mgrBlocked()) return;
   const n = hiddenFamilyIds().length;
   state.settings.hiddenFamilies = [];
   persistLocalOnly(); syncSettings();
@@ -5640,6 +5735,7 @@ async function maybeSeedPriceList() {
 // Seeds one price line per device name from the instruction. It never writes the old grouped
 // keyword types and never touches a saved price.
 function restoreDefaultTypes() {
+  if (mgrBlocked()) return;
   if (!writable() || !canWrite()) { toast('⚠️ لازم تكون متصل بالإنترنت وداخل كأدمن'); return; }
   try {
     const added = syncFamilyPrices();
@@ -5954,6 +6050,7 @@ function openTypeModal(id) {
     </div>`);
 }
 function saveTypeModal(id) {
+  if (mgrBlocked()) return;
   const name = document.getElementById('kt-name').value.trim();
   if (!name) { alert('اكتب اسم النوع'); return; }
   const keys = document.getElementById('kt-keys').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
@@ -5973,6 +6070,7 @@ function saveTypeModal(id) {
 // Deletes one type line from the vault. It never touches the instruction or a calibration record:
 // devices keep their rows in the plan, they just have no price until the type comes back.
 function deleteType(id) {
+  if (mgrBlocked()) return;
   const t = (state.priceList || []).find(x => x.id === id); if (!t) return;
   const cy = state.settings.currentYear;
   const used = state.instruments.filter(i => i.year === cy && (deviceFamily(i) || {}).id === id).length;
@@ -6102,12 +6200,13 @@ function refreshKhazDoc() {
 function openKhaznaMonth(m) { showKhazDoc(`بيان تكلفة معايرة ${MONTHS_AR[m]} ${state.settings.currentYear}`, () => buildKhaznaDoc(m)); }
 function openKhaznaYear() { showKhazDoc(`ملخص تكلفة المعايرة ${state.settings.currentYear}`, () => buildKhaznaYearDoc()); }
 function printKhazna() {
+  if (outBlocked()) return;
   const content = document.getElementById('khazna-print'); if (!content) return;
   savePrintHistory(khCurrentTitle, content.innerHTML);
   openPrintWindow(content.innerHTML, khCurrentTitle);
 }
-function pdfKhazna() { downloadPrintPdf('khazna-print', khCurrentTitle); }
-function shareKhazna() { sharePrint('khazna-print', khCurrentTitle); }
+function pdfKhazna() { if (outBlocked()) return; downloadPrintPdf('khazna-print', khCurrentTitle); }
+function shareKhazna() { if (outBlocked()) return; sharePrint('khazna-print', khCurrentTitle); }
 
 // ========== START ==========
 init();
