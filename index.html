@@ -1,11 +1,15 @@
 <!DOCTYPE html>
-<!-- v9.12 (2026-12-19): manager view is a spectator view. A manager can open only the progress screens
-     (dashboard, monthly list, device search), read execution status, and OPEN a certificate photo to
-     look at it on screen. He can change nothing: no editing, no saving, no adding or deleting a photo,
-     no printing, no downloading, no sharing, no settings, no quote request, no data entry. Hidden
-     controls and refused functions are UI-level only: they are NOT backend authorization (see the note
-     above the gates). Opening a certificate puts the file in the viewer's browser, so it can still be
-     saved or photographed from there. The admin workflow and the treasury feature are unchanged. -->
+<!-- v9.13 (2026-12-19): manager view is the whole program as a screen. A manager can open every screen
+     (dashboard, monthly list, device search, transfer, faulty, archive, instruction, quote request,
+     certificate request, print history), read everything on it, and OPEN a certificate photo to look at
+     it on screen. Settings is the one screen he never reaches: it is not in his list and its view is
+     refused, so there is no route to it rather than a block after opening. He can change nothing: no
+     editing, saving, adding, deleting, printing, downloading, sharing, transferring, archiving or
+     marking done. Hidden controls and refused functions are UI-level only: they are NOT backend
+     authorization (see the note above the gates). Everything he opens sits in his browser, so a
+     certificate or a document he views can still be saved or photographed from there. The admin
+     workflow is unchanged. The treasury is the one open question: MGR_TREASURY_VISIBLE keeps it closed
+     for now and turns it into a screen for him by flipping that single constant. -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8"/>
@@ -236,10 +240,13 @@ html.cert-open,html.cert-open body{overflow:hidden}
 .empty-icon{font-size:44px;margin-bottom:10px}
 .empty-text{font-size:12px}
 /* MANAGER BANNER */
-.mgr-banner{background:linear-gradient(135deg,#1565C0,#2196F3);color:#fff;padding:8px 14px;text-align:center;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
-/* manager viewer (v9.12): controls that do not exist for a viewer are hidden, form fields are locked */
+.mgr-banner{background:linear-gradient(135deg,#1565C0,#2196F3);color:#fff;padding:7px 12px;text-align:center;font-size:11.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;line-height:1.5}
+/* manager viewer (v9.13): controls that do not exist for a viewer are hidden, form fields are locked.
+   A filter (search box, month/status picker) only chooses what he is looking at, so it stays usable. */
 body.mgr-mode [data-mgr-hide]{display:none!important}
 body.mgr-mode input:not(#search-input),body.mgr-mode select,body.mgr-mode textarea{pointer-events:none!important;background:#F5F7FA!important}
+body.mgr-mode [data-mgr-filter]{pointer-events:auto!important;background:#fff!important}
+body.mgr-mode .transfer-item{cursor:default}
 .cert-line{font-size:9px;margin-top:2px;font-weight:700}
 .cert-line.on{color:var(--success-dark)}
 .cert-line.off{color:var(--text3)}
@@ -291,7 +298,7 @@ html[dir=ltr] .quote-paper{direction:ltr}
 <!-- MAIN APP -->
 <div id="main-app" class="hidden">
   <!-- MANAGER BANNER -->
-  <div id="mgr-banner" class="mgr-banner hidden">👁️ عرض المدير — مشاهدة بس: تفتح الشهادات وتشوفها، مفيش تعديل ولا حفظ ولا طباعة ولا تنزيل &nbsp;|&nbsp; <span style="cursor:pointer;text-decoration:underline;opacity:.8" onclick="exitManagerView()">خروج ↩</span></div>
+  <div id="mgr-banner" class="mgr-banner hidden"><span>👁️ عرض المدير — مشاهدة بس: كل الصفحات ما عدا الإعدادات</span><span style="white-space:nowrap;cursor:pointer;text-decoration:underline;opacity:.85" onclick="exitManagerView()">خروج ↩</span></div>
   
   <!-- HEADER -->
   <div class="app-header">
@@ -301,16 +308,17 @@ html[dir=ltr] .quote-paper{direction:ltr}
       <div id="hdr-sub" class="hdr-sub">ARABCAPS — 2026</div>
       <div id="sync-status" style="font-size:9px;color:var(--text3)">⏳ جاري الاتصال...</div>
       <div id="pending-bar" class="hidden" style="display:inline-block;margin-top:2px;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;background:#FFF3E0;color:#E65100;border:1px solid #FFB74D"></div>
-      <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.12 — عرض المدير: مشاهدة بس</div>
+      <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.13 — عرض المدير: كل الصفحات ما عدا الإعدادات</div>
     </div>
     <div class="hdr-actions">
       <button class="icon-btn" id="lang-btn" onclick="toggleLang()" title="Language"><span class="em">🌐</span><span class="ib-label" id="lang-label">EN</span></button>
       <button class="icon-btn" onclick="openView('search')" title="بحث"><span class="em">🔍</span><span class="ib-label">بحث</span></button>
-      <button class="icon-btn" data-mgr-hide onclick="openView('quote')" title="طلب عرض سعر"><span class="em">📤</span><span class="ib-label">طلب عرض سعر</span></button>
-      <button class="icon-btn" data-mgr-hide onclick="openView('missingcerts')" title="طلب شهادات لم تأتِ بعد"><span class="em">📸</span><span class="ib-label">طلب شهادات</span></button>
-      <button class="icon-btn" data-mgr-hide onclick="openView('khazna')" title="الخزنة وتكلفة المعايرة"><span class="em">💰</span><span class="ib-label">الخزنة</span></button>
-      <button class="icon-btn" data-mgr-hide onclick="openView('history')" title="سجل المطبوعات"><span class="em">🗂️</span><span class="ib-label">سجل الطباعة</span></button>
+      <button class="icon-btn" onclick="openView('quote')" title="طلب عرض سعر"><span class="em">📤</span><span class="ib-label">طلب عرض سعر</span></button>
+      <button class="icon-btn" onclick="openView('missingcerts')" title="طلب شهادات لم تأتِ بعد"><span class="em">📸</span><span class="ib-label">طلب شهادات</span></button>
+      <button class="icon-btn" data-mgr-treasury onclick="openView('khazna')" title="الخزنة وتكلفة المعايرة"><span class="em">💰</span><span class="ib-label">الخزنة</span></button>
+      <button class="icon-btn" onclick="openView('history')" title="سجل المطبوعات"><span class="em">🗂️</span><span class="ib-label">سجل الطباعة</span></button>
       <button class="icon-btn" data-mgr-hide onclick="printCurrentView()" title="طباعة الصفحة الحالية"><span class="em">🖨️</span><span class="ib-label">طباعة</span></button>
+      <button class="icon-btn" data-mgr-only onclick="openView('instruction')" title="التعليمة الكاملة"><span class="em">📋</span><span class="ib-label">التعليمة</span></button>
       <button class="icon-btn" onclick="promptManagerView()" title="تبديل وضع المدير" id="mgr-toggle-btn"><span class="em">👁️</span><span class="ib-label">عرض المدير</span></button>
     </div>
   </div>
@@ -348,13 +356,13 @@ html[dir=ltr] .quote-paper{direction:ltr}
     <button class="nav-item" onclick="openView('monthly',this)" id="nav-monthly">
       <span class="nav-icon">📅</span><span class="nav-label">الجدول</span>
     </button>
-    <button class="nav-item" data-mgr-hide onclick="openView('transfer',this)" id="nav-transfer">
+    <button class="nav-item" onclick="openView('transfer',this)" id="nav-transfer">
       <span class="nav-icon">🔄</span><span class="nav-label">ترحيل</span>
     </button>
-    <button class="nav-item" data-mgr-hide onclick="openView('faulty',this)" id="nav-faulty">
+    <button class="nav-item" onclick="openView('faulty',this)" id="nav-faulty">
       <span class="nav-icon">🔧</span><span class="nav-label">معطلة</span>
     </button>
-    <button class="nav-item" data-mgr-hide onclick="openView('archive',this)" id="nav-archive">
+    <button class="nav-item" onclick="openView('archive',this)" id="nav-archive">
       <span class="nav-icon">📦</span><span class="nav-label">أرشيف</span>
     </button>
     <button class="nav-item" data-mgr-hide onclick="openSettingsGuarded(this)" id="nav-settings">
@@ -558,11 +566,12 @@ async function attachDataListeners() {
       const r = snap.val(); if (typeof r === 'number') { state.nextId = Math.max(state.nextId, r); persistLocalOnly(); }
     }, lost('nextId'));
 
-    if (!state.isManager) fbRef.child('printHistory').on('value', (snap) => {
+    // v9.13: the print history is one of the screens the viewer reads, so it is subscribed for both
+    // roles. It is data he only looks at; every write to it still goes through writable()/mgrBlocked().
+    fbRef.child('printHistory').on('value', (snap) => {
       state.printHistory = objToArr(snap.val()).sort((a, b) => b.id - a.id); persistLocalOnly();
       if (state.currentView === 'history') rerender();
     }, lost('printHistory'));
-    else fbRef.child('printHistory').off();
 
     fbRef.child('priceList').on('value', (snap) => {
       const r = snap.val();
@@ -614,15 +623,18 @@ function reportSyncOk(label, id) {
 // ===== Targeted sync helpers: each writes ONLY the record that changed. Only the admin account can write;
 // managers (read-only) never queue or send writes. =====
 function writable() { return !state.isManager; }
-// ===== Manager view is a spectator view (v9.12). Three layers, none of them backend security:
-//   1. Screen allowlist: openView() refuses every screen except the progress ones (dashboard, monthly
-//      list, device search), so settings / quote request / certificate request / treasury / print
-//      history / transfer / archive / faulty are not reachable at all.
+// ===== Manager view is a spectator view (v9.13). Three layers, none of them backend security:
+//   1. Screen allowlist: openView() and render() refuse Settings outright (it is not on his list and
+//      its view is never painted), and refuse the treasury while MGR_TREASURY_VISIBLE is false. Every
+//      other screen is open to him, read only.
 //   2. Function gates: mgrBlocked() for anything that changes data, outBlocked() for anything that
-//      prints, downloads or shares. Opening a certificate to look at it is allowed; adding, replacing
-//      or deleting a photo stays behind mgrBlocked(), like every other change.
-//   3. The controls are hidden (data-mgr-hide) and form fields are locked, so nothing looks usable
-//      that would refuse the click.
+//      prints, downloads or shares. Opening a certificate, a saved document or a preview to look at
+//      it is allowed; adding, replacing or deleting a photo stays behind mgrBlocked(), like every
+//      other change.
+//   3. Controls: every element whose onclick runs anything but a viewing function or a plain filter
+//      assignment is hidden, and form fields are locked, so nothing looks usable that would refuse
+//      the click. A filter (search box, month/status picker) stays usable: it only chooses what he
+//      is looking at.
 // Hiding and refusing run inside the page only. Whoever can open the page still receives the data
 // the page loads, so this is not authorization — the Firebase rules decide what a viewer can read.
 function mgrBlocked() {
@@ -635,14 +647,40 @@ function outBlocked() {
   toast('👁️ عرض المدير — الطباعة والتحميل والمشاركة مش متاحين');
   return true;
 }
-const MGR_VIEWS = ['dashboard', 'monthly', 'search'];
-function mgrViewAllowed(name) { return !state.isManager || MGR_VIEWS.indexOf(name) !== -1; }
+// Every screen the manager may open. Settings is deliberately absent and is also refused by name
+// below, so no future edit to this list can hand it to him.
+const MGR_VIEWS = ['dashboard', 'monthly', 'search', 'transfer', 'faulty', 'archive',
+                   'instruction', 'quote', 'missingcerts', 'history'];
+// The treasury (الخزنة) is the one open question: he deferred it, so it stays closed. Flip this to
+// true and the screen joins the list and its two buttons come back, with no other change.
+const MGR_TREASURY_VISIBLE = false;
+function mgrViewAllowed(name) {
+  if (!state.isManager) return true;
+  if (name === 'settings') return false;                       // never, whatever the flag says
+  if (name === 'khazna') return MGR_TREASURY_VISIBLE;
+  return MGR_VIEWS.indexOf(name) !== -1;
+}
+// What a viewer's click may still do: open a screen, filter what he is looking at, open a document
+// or a certificate to read it, close a window. Anything else is hidden by applyManagerLocks().
+const MGR_ALLOW_FN = ['openView', 'openViewFilter', 'selMonth', 'toggleSection', 'openArchiveYear',
+  'viewArchiveMonth', 'viewHistoryItem', 'viewerOpenPhotos', 'openCertViewer', 'closeCertViewer',
+  'certZoomReset', 'closeModal', 'backToCurrentYear', 'toggleLang', 'promptManagerView',
+  'exitManagerView', 'previewQuote', 'previewMissingCerts', 'searchInput', 'renderMonthly',
+  'renderSearch', 'renderInstruction', 'renderTransferList'];
+function mgrHandlerAllowed(code) {
+  const c = String(code || '').replace(/^\s*event\.stopPropagation\(\);?/, '').trim();
+  const m = c.match(/^([A-Za-z_$][A-Za-z0-9_$]*)\s*(\()?/);
+  if (!m) return true;            // no handler name at all
+  if (!m[2]) return true;         // a plain assignment: month chip, status chip, filter state
+  return MGR_ALLOW_FN.indexOf(m[1]) !== -1;
+}
 // Every form field is locked for a manager. The device search box stays usable on purpose: it filters
 // the list he is allowed to read and writes nothing.
 function lockForms() {
   if (!state.isManager) return;
   document.querySelectorAll('#main-app input, #main-app select, #main-app textarea').forEach(el => {
     if (el.id === 'search-input') return;
+    if (el.hasAttribute('data-mgr-filter')) return; // a filter only picks what he is looking at
     if (el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') el.disabled = true;
     else { el.readOnly = true; el.setAttribute('tabindex', '-1'); }
   });
@@ -662,12 +700,22 @@ function applyLogoForRole() {
 function applyManagerLocks() {
   const on = !!state.isManager;
   document.body.classList.toggle('mgr-mode', on);
-  const OUT = /print|Print|Pdf|pdf|share|Share|download|Download|preview|Preview|export|Export/;
+  const OUT = /print|Print|Pdf|pdf|share|Share|download|Download|export|Export/;
   document.querySelectorAll('[onclick]').forEach(el => {
     const code = el.getAttribute('onclick') || '';
-    if (!OUT.test(code)) return;
-    if (on) { if (!el.dataset.mgrLocked) { el.dataset.mgrLocked = '1'; el.style.display = 'none'; } }
+    const hide = OUT.test(code) || !mgrHandlerAllowed(code);
+    if (on && hide) { if (!el.dataset.mgrLocked) { el.dataset.mgrLocked = '1'; el.style.display = 'none'; } }
     else if (el.dataset.mgrLocked) { el.style.display = ''; delete el.dataset.mgrLocked; }
+  });
+  // the treasury is closed for the viewer unless MGR_TREASURY_VISIBLE says otherwise
+  document.querySelectorAll('[data-mgr-treasury]').forEach(el => {
+    if (on && !MGR_TREASURY_VISIBLE) { if (!el.dataset.mgrTreasuryHidden) { el.dataset.mgrTreasuryHidden = '1'; el.style.display = 'none'; } }
+    else if (el.dataset.mgrTreasuryHidden) { el.style.display = ''; delete el.dataset.mgrTreasuryHidden; }
+  });
+  // controls that exist for the viewer only (the instruction screen sits behind Settings for the admin)
+  document.querySelectorAll('[data-mgr-only]').forEach(el => {
+    if (!on) { if (!el.dataset.mgrOnlyHidden) { el.dataset.mgrOnlyHidden = '1'; el.style.display = 'none'; } }
+    else if (el.dataset.mgrOnlyHidden) { el.style.display = ''; delete el.dataset.mgrOnlyHidden; }
   });
   lockForms();
   applyLogoForRole();
@@ -2565,7 +2613,7 @@ function openView(name, navEl) {
 }
 
 function render(name) {
-  if (state.isManager && MGR_VIEWS.indexOf(name) === -1) return; // a viewer can never paint another screen
+  if (!mgrViewAllowed(name)) return; // a viewer can never paint a screen that is not his (settings, treasury)
   const fns = {
     dashboard: renderDashboard,
     monthly: renderMonthly,
@@ -2650,6 +2698,10 @@ function renderDashboard() {
       <div>${secRows}</div>
     </div>
     ${state.isManager?`<div class="card">
+      <div class="card-title">👁️ وضع العرض</div>
+      <div style="font-size:12px;color:var(--text2);line-height:1.9">كل الصفحات مفتوحة للعرض ما عدا الإعدادات: الأسعار والطلبات وسجل الطباعة والترحيل والأرشيف والتعليمة. مفيش تعديل ولا حفظ ولا طباعة ولا تنزيل من أي صفحة.</div>
+    </div>
+    <div class="card">
       <div class="card-title">📸 الشهادات</div>
       <div style="font-size:12px;color:var(--text2);line-height:1.9">
         وصلت شهادات <b>${certDone}</b> جهاز من <b>${done}</b> جهاز منفّذ.
@@ -3634,29 +3686,31 @@ function renderTransfer() {
   const _selTo = transferTo || (state.currentMonth%12)+1;
   let toOpts = months.map(m=>`<option value="${m}" ${m===_selTo?'selected':''}>${MONTHS_AR[m]}</option>`).join('');
 
+  const mgr = !!state.isManager; // v9.13: the viewer reads this screen; nothing here moves a device
   document.getElementById('view-transfer').innerHTML = `
     <div class="card">
       <div class="card-title">🔄 ترحيل الأجهزة بين الشهور</div>
+      ${mgr ? `<div style="font-size:11px;color:var(--text2);margin-bottom:8px">👁️ عرض فقط — بتشوف الأجهزة اللي لسه ما اتنفذتش في الشهر، ومفيش ترحيل من هنا</div>` : ''}
       <div class="form-grid" style="margin-bottom:10px">
         <div class="form-group">
           <label class="form-label">من شهر</label>
-          <select class="form-select" id="tr-from" onchange="setTransferFrom(this.value)">${fromOpts}</select>
+          <select class="form-select" id="tr-from" ${mgr?'data-mgr-filter':''} onchange="setTransferFrom(this.value)">${fromOpts}</select>
         </div>
         <div class="form-group">
           <label class="form-label">إلى شهر</label>
-          <select class="form-select" id="tr-to" onchange="transferTo=parseInt(this.value)">${toOpts}</select>
+          <select class="form-select" id="tr-to" ${mgr?'data-mgr-filter':''} onchange="transferTo=parseInt(this.value)">${toOpts}</select>
         </div>
       </div>
-      <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+      ${mgr ? '' : `<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
         <button class="btn btn-sm" onclick="openDuplicates()">🔍 المتكرر</button>
         <button class="btn btn-sm btn-primary" onclick="selectAllTransfer()">تحديد الكل</button>
         <button class="btn btn-sm" onclick="transferSelected=new Set();renderTransferList()">إلغاء التحديد</button>
-      </div>
+      </div>`}
       <div id="tr-caption" style="font-size:11px;color:var(--text2);margin-bottom:6px"></div>
       <div class="transfer-list" id="tr-list"></div>
-      <div class="modal-footer" style="border:none;padding-top:10px">
+      ${mgr ? '' : `<div class="modal-footer" style="border:none;padding-top:10px">
         <button class="btn btn-warning btn-block" id="tr-go" onclick="doTransfer()"></button>
-      </div>
+      </div>`}
     </div>
   `;
   renderTransferList();
@@ -3675,6 +3729,7 @@ function setTransferFrom(v) { // picking a month re-rendered the whole view from
 }
 
 function renderTransferList() { // redraws the list only, so the two month selects are never replaced while he is tapping them
+  const mgr = !!state.isManager;
   const mInsts = transferMonthItems();
   const fromMonth = transferFrom || state.currentMonth;
   // keep only selections that still exist in this month's list
@@ -3682,8 +3737,8 @@ function renderTransferList() { // redraws the list only, so the two month selec
   const listHtml = mInsts.length===0
     ? '<div class="empty-state"><div class="empty-icon">✅</div><div class="empty-text">لا توجد أجهزة غير منفذة في هذا الشهر</div></div>'
     : mInsts.map(inst=>`
-      <div class="transfer-item ${transferSelected.has(inst.id)?'sel':''}" id="tr-${inst.id}" onclick="toggleTransfer(${inst.id})">
-        <div class="t-check">${transferSelected.has(inst.id)?'✓':''}</div>
+      <div class="transfer-item ${!mgr && transferSelected.has(inst.id)?'sel':''}" id="tr-${inst.id}" ${mgr?'':`onclick="toggleTransfer(${inst.id})"`}>
+        ${mgr ? '' : `<div class="t-check">${transferSelected.has(inst.id)?'✓':''}</div>`}
         <div style="flex:1">
           <div style="font-size:12px;font-weight:500">${inst.item}</div>
           <div style="font-size:10px;color:var(--text3)">${inst.section} — ${inst.code}</div>
@@ -3860,7 +3915,7 @@ function viewArchiveMonth(yr, m) {
       <button class="btn btn-primary" onclick="backToCurrentYear()">⬅️ رجوع للسنة الحالية ${state.settings.currentYear}</button>
       <button class="btn btn-block" onclick="closeModal()">إغلاق</button>
     </div>
-  `);
+  `, true); // v9.13: reading an archived month is a viewer's business too; its print buttons stay hidden
 }
 // Opening an archived year is a read-only workspace: he looks at it, prints it, and goes back to the
 // year he is working on. It never changes state.settings.currentYear and never writes an archived row.
@@ -3886,7 +3941,7 @@ function openArchiveYear(yr) {
       <button class="btn" onclick="printArchive(${yr})">🖨️ طباعة السنة</button>
       <button class="btn btn-primary" onclick="backToCurrentYear()">⬅️ رجوع للسنة الحالية ${cy}</button>
       <button class="btn btn-block" onclick="closeModal()">إغلاق</button>
-    </div>`);
+    </div>`, true); // v9.13: same for an archived year
 }
 function backToCurrentYear() { closeModal(); openView('dashboard'); }
 // Archived years are opened and printed only; nothing here edits or deletes historical records.
@@ -4033,7 +4088,7 @@ function renderQuote() {
       </div>
       <div class="form-group">
         <label class="form-label">الشهر المطلوب</label>
-        <select class="form-select" id="q-month" onchange="previewQuote()">${monthOpts}</select>
+        <select class="form-select" id="q-month" ${state.isManager?'data-mgr-filter':''} onchange="previewQuote()">${monthOpts}</select>
       </div>
       <div class="form-group">
         <label class="form-label">تاريخ الخطاب</label>
@@ -4105,17 +4160,22 @@ function docLetterhead(companyName, extraHtml, logoH) {
 }
 
 function previewQuote() {
-  if (mgrBlocked()) return;
-  const company = document.getElementById('q-company').value.trim() || 'شركة المعايرة';
-  const officer = document.getElementById('q-officer').value.trim();
-  const deputy = (document.getElementById('q-deputy') || {value:''}).value.trim();
-  state.settings.calOfficerTitle = (document.getElementById('q-officer-title') || {value:''}).value.trim() || 'مسؤول المعايرة';
-  state.settings.qaDeputyTitle = (document.getElementById('q-deputy-title') || {value:''}).value.trim() || 'نائب مدير تأكيد الجودة';
-  const month = parseInt(document.getElementById('q-month').value);
-  state.settings.calCompany = company;
-  state.settings.calOfficer = officer;
-  state.settings.qaDeputy = deputy;
-  saveToStorage(); syncSettings();
+  // v9.13: a viewer may read the quote letter. He cannot type into the form, and nothing he does here
+  // is saved: the settings write below is the admin's alone.
+  const mgr = !!state.isManager;
+  const _v = (id, d) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : (d || ''); };
+  const company = _v('q-company') || 'شركة المعايرة';
+  const officer = _v('q-officer');
+  const deputy = _v('q-deputy');
+  const month = parseInt(_v('q-month')) || state.currentMonth;
+  if (!mgr) {
+    state.settings.calOfficerTitle = _v('q-officer-title') || 'مسؤول المعايرة';
+    state.settings.qaDeputyTitle = _v('q-deputy-title') || 'نائب مدير تأكيد الجودة';
+    state.settings.calCompany = company;
+    state.settings.calOfficer = officer;
+    state.settings.qaDeputy = deputy;
+    saveToStorage(); syncSettings();
+  }
   const cy = state.settings.currentYear;
   const mInsts = state.instruments.filter(i=>i.month===month && i.year===cy);
   const today = fmtDocDate(docDateValue('q-date','quote'));
@@ -4265,11 +4325,11 @@ function renderInstruction() {
     <div class="card-title">📋 التعليمة — خطة المعايرة ${cy}</div>
     <div class="form-grid" style="margin:8px 0">
       <div class="form-group"><label class="form-label">الشهر</label>
-        <select class="form-select" onchange="instFilter.month=this.value;renderInstruction()">${monthOpts}</select></div>
+        <select class="form-select" ${state.isManager?'data-mgr-filter':''} onchange="instFilter.month=this.value;renderInstruction()">${monthOpts}</select></div>
       <div class="form-group"><label class="form-label">الحالة</label>
-        <select class="form-select" onchange="instFilter.status=this.value;renderInstruction()">${statusOpts}</select></div>
+        <select class="form-select" ${state.isManager?'data-mgr-filter':''} onchange="instFilter.status=this.value;renderInstruction()">${statusOpts}</select></div>
       <div class="form-group"><label class="form-label">النوع</label>
-        <select class="form-select" onchange="instFilter.family=this.value;renderInstruction()">
+        <select class="form-select" ${state.isManager?'data-mgr-filter':''} onchange="instFilter.family=this.value;renderInstruction()">
           <option value="all">كل الأنواع</option>
           ${instFamilyOptions().map(o => `<option value="${kEsc(o.key)}" ${instFilter.family === o.key ? 'selected' : ''}>${kEsc(o.label)} (${o.count})</option>`).join('')}
         </select></div>
@@ -4680,6 +4740,8 @@ function showModal(content, viewerAllowed) {
   if (state.isManager && !viewerAllowed) { toast('👁️ عرض المدير — للعرض فقط، مفيش نوافذ تعديل'); return; }
   document.getElementById('modal-content').innerHTML = content;
   document.getElementById('modal-overlay').classList.add('open');
+  // v9.13: a window the viewer may open is locked the same way a screen is (no print/download inside it)
+  if (state.isManager) applyManagerLocks();
 }
 
 function closeModal(e) {
@@ -4731,7 +4793,7 @@ function renderMissingCerts() {
       </div>
       <div class="form-group">
         <label class="form-label">الشهر</label>
-        <select class="form-select" id="mc-month" onchange="previewMissingCerts()">${monthOpts}</select>
+        <select class="form-select" id="mc-month" ${state.isManager?'data-mgr-filter':''} onchange="previewMissingCerts()">${monthOpts}</select>
       </div>
       <div class="form-group">
         <label class="form-label">تاريخ الخطاب</label>
@@ -4750,17 +4812,21 @@ function renderMissingCerts() {
 }
 
 function previewMissingCerts() {
-  if (mgrBlocked()) return;
-  const company = document.getElementById('mc-company').value.trim() || 'شركة المعايرة';
-  const officer = document.getElementById('mc-officer').value.trim();
-  const deputy = (document.getElementById('mc-deputy') || {value:''}).value.trim();
-  state.settings.calOfficerTitle = (document.getElementById('mc-officer-title') || {value:''}).value.trim() || 'مسؤول المعايرة';
-  state.settings.qaDeputyTitle = (document.getElementById('mc-deputy-title') || {value:''}).value.trim() || 'نائب مدير تأكيد الجودة';
-  const monthSel = document.getElementById('mc-month').value;
-  state.settings.calCompany = company;
-  state.settings.calOfficer = officer;
-  state.settings.qaDeputy = deputy;
-  saveToStorage(); syncSettings();
+  // v9.13: readable for a viewer, saved for nobody but the admin.
+  const mgr = !!state.isManager;
+  const _v = (id, d) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : (d || ''); };
+  const company = _v('mc-company') || 'شركة المعايرة';
+  const officer = _v('mc-officer');
+  const deputy = _v('mc-deputy');
+  const monthSel = _v('mc-month') || 'all';
+  if (!mgr) {
+    state.settings.calOfficerTitle = _v('mc-officer-title') || 'مسؤول المعايرة';
+    state.settings.qaDeputyTitle = _v('mc-deputy-title') || 'نائب مدير تأكيد الجودة';
+    state.settings.calCompany = company;
+    state.settings.calOfficer = officer;
+    state.settings.qaDeputy = deputy;
+    saveToStorage(); syncSettings();
+  }
   const cy = state.settings.currentYear;
   const companyName = state.settings.companyName || 'ARABCAPS';
   const today = fmtDocDate(docDateValue('mc-date','missingcerts'));
@@ -5560,6 +5626,7 @@ function renderHistory() {
 function viewHistoryItem(id) {
   const item = (state.printHistory||[]).find(h=>h.id===id);
   if (!item) return;
+  // v9.13: a saved copy is a document to read. The window holds the document and a close button only.
   showModal(`
     <div class="modal-title">🗂️ ${item.title}</div>
     <div style="font-size:11px;color:var(--text3);margin-bottom:10px">${item.date}</div>
@@ -5567,7 +5634,7 @@ function viewHistoryItem(id) {
     <div class="modal-footer">
       <button class="btn btn-block" onclick="closeModal()">إغلاق</button>
     </div>
-  `);
+  `, true);
 }
 
 function clearPrintHistory() {
