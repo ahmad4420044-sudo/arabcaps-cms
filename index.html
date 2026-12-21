@@ -65,6 +65,16 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer}
 .hdr-title{font-size:13px;font-weight:700}
 .hdr-sub{font-size:10px;color:#8A9BB0}
 .hdr-actions{display:flex;gap:5px}
+/* one line-icon set: monochrome, single stroke weight, sized by the caller */
+.type-chip{display:inline-flex;align-items:center;gap:5px;line-height:1.2}
+.type-chip svg{flex:0 0 auto}
+.acts .btn svg{vertical-align:-2px}
+.ti-wrap{display:inline-flex;align-items:center;justify-content:center;line-height:0;color:#4E5A66}
+.ic-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;max-height:168px;overflow:auto;padding:6px;border:1px solid var(--border);border-radius:9px;background:var(--bg)}
+.ic-cell{display:flex;align-items:center;justify-content:center;padding:6px 0;border:1px solid var(--border);border-radius:7px;background:var(--card);color:#4E5A66;cursor:pointer}
+.ic-cell.sel{border-color:var(--primary);background:var(--primary-light);color:var(--primary)}
+.ic-cell:hover{border-color:var(--primary)}
+
 .icon-btn{min-width:44px;height:44px;padding:2px 6px;border-radius:9px;border:1px solid var(--border);background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-size:14px;color:var(--text2);transition:.15s;flex-shrink:0;gap:1px}
 .icon-btn:hover{background:var(--primary-light);color:var(--primary)}
 .icon-btn .ib-label{font-size:8px;font-weight:600;line-height:1;white-space:nowrap}
@@ -270,6 +280,16 @@ body.mgr-mode .transfer-item{cursor:default}
 .sig-tbl td{border:none!important}
 html[dir=ltr] body{direction:ltr}
 html[dir=ltr] .quote-paper{direction:ltr}
+/* الخزنة: أيقونة لكل نوع جهاز */
+.kh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px;padding:10px}
+.kh-card{border:1px solid var(--border);border-radius:12px;padding:10px 8px;background:var(--card);display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.kh-card .ic{line-height:1;display:flex;align-items:center;justify-content:center;color:#4E5A66}
+.kh-card .nm{font-size:12px;font-weight:700;line-height:1.35;min-height:30px;display:flex;align-items:center;justify-content:center}
+.kh-card .ct{font-size:10px;color:var(--text3);line-height:1.5}
+.kh-card .acts{display:flex;gap:4px}
+.kh-card details{width:100%;font-size:10px;color:var(--text2)}
+.kh-card ul{margin:4px 0 0;padding:0 14px 0 0;text-align:right}
+.kh-card li{margin:2px 0}
 </style>
 <style>
 @media print{
@@ -308,7 +328,7 @@ html[dir=ltr] .quote-paper{direction:ltr}
       <div id="hdr-sub" class="hdr-sub">ARABCAPS — 2026</div>
       <div id="sync-status" style="font-size:9px;color:var(--text3)">⏳ جاري الاتصال...</div>
       <div id="pending-bar" class="hidden" style="display:inline-block;margin-top:2px;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;background:#FFF3E0;color:#E65100;border:1px solid #FFB74D"></div>
-      <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.13 — عرض المدير: كل الصفحات ما عدا الإعدادات</div>
+      <div style="font-size:9px;color:#1565C0;font-weight:700">الإصدار: v9.23 — الخزنة بالأيقونات — عرض المدير: كل الصفحات ما عدا الإعدادات</div>
     </div>
     <div class="hdr-actions">
       <button class="icon-btn" id="lang-btn" onclick="toggleLang()" title="Language"><span class="em">🌐</span><span class="ib-label" id="lang-label">EN</span></button>
@@ -2749,7 +2769,7 @@ function renderMonthly() {
     const sd = si.filter(i=>i.status==='done').length;
     const isCollapsed = collapsedSections.has(sec);
     let rows = si.map((inst,idx) => `
-      <tr>
+      <tr id="mrow-${inst.id}" data-inst-id="${inst.id}" data-pending="${inst.status==='done'?'0':'1'}">
         <td style="color:var(--text3);width:28px">${idx+1}</td>
         <td>
           <div style="display:flex;gap:5px;align-items:flex-start">
@@ -2757,6 +2777,7 @@ function renderMonthly() {
             <div style="flex:1;min-width:0">
               <div style="font-weight:500;font-size:12px">${inst.item}</div>
               <div style="font-size:10px;color:var(--text3)">${inst.location}</div>
+              <div style="margin-top:3px"><span class="badge b-pending type-chip" style="cursor:${isManager?'default':'pointer'};font-size:10px" onclick="${isManager?'':'event.stopPropagation();openTypePicker('+inst.id+')'}">${familyIconHtml(deviceFamily(inst), 12)}<span>${typeDisplayName(deviceFamily(inst))||'بدون نوع'}</span></span></div>
             </div>
           </div>
         </td>
@@ -2815,6 +2836,7 @@ function renderMonthly() {
         ${!isManager?`<div style="display:flex;gap:5px;flex-wrap:wrap">
           <button class="btn btn-success btn-sm" onclick="markMonthDone(${m})">✅ تنفيذ الشهر كله</button>
           <button class="btn btn-sm" onclick="openMonthBatch(${m})" title="تنفيذ أجهزة محددة">⚙️</button>
+          <button class="btn btn-sm" onclick="openPrintPicker(${m})" title="طباعة / تصدير الشهر">🖨️</button>
           <button class="btn btn-primary btn-sm" onclick="openAddInst(${m})">+ جهاز</button>
           <button class="btn btn-sm" onclick="openView('transfer')">🔄 ترحيل</button>
         </div>`:''}
@@ -2840,9 +2862,24 @@ function markDone(id, date) {
   if (!inst) return;
   if (date) { inst.status='done'; inst.executedDate=date; }
   else { inst.status= inst.month<(new Date().getMonth()+1)?'late':'due'; inst.executedDate=''; }
-  saveToStorage(); syncInstrument(inst); renderMonthly(); toast('✅ تم التحديث');
+  saveToStorage(); syncInstrument(inst); renderMonthlyKeepingPlace(id); toast('✅ تم التحديث');
 }
 
+// Marking a device re-renders the month, which used to throw the page back to the top so he had to
+// scroll to the next device every time. This keeps his place and moves him to the next device that
+// still needs a press, so a whole month can be done without touching the scroll.
+function renderMonthlyKeepingPlace(instId) {
+  const y = window.scrollY;
+  renderMonthly();
+  const rows = Array.from(document.querySelectorAll('#view-monthly tr[data-inst-id]'));
+  if (!rows.length) { window.scrollTo(0, y); return; }
+  const i = rows.findIndex(r => r.getAttribute('data-inst-id') === String(instId));
+  let target = null;
+  if (i !== -1) target = rows.slice(i + 1).find(r => r.getAttribute('data-pending') === '1') || rows[i + 1] || null;
+  else target = rows.find(r => r.getAttribute('data-pending') === '1') || null;
+  if (target) target.scrollIntoView({ block: 'center' });
+  else window.scrollTo(0, y);
+}
 // One press: every device of the month is executed at once. Nothing executes a month on its own any more.
 function markMonthDone(m) {
   if (state.isManager) return;
@@ -2983,7 +3020,8 @@ function toggleCertReceived(id) {
   const inst = state.instruments.find(i=>i.id===id);
   if (!inst) return;
   inst.certReceived = !inst.certReceived;
-  saveToStorage(); syncInstrument(inst); render(state.currentView);
+  saveToStorage(); syncInstrument(inst);
+  if (state.currentView === 'monthly') renderMonthlyKeepingPlace(id); else render(state.currentView);
   toast(inst.certReceived ? '✅ تم تسجيل وصول الشهادة' : '↩ تم إلغاء تسجيل الشهادة');
 }
 
@@ -4232,7 +4270,9 @@ const PRINT_CSS = `
   thead{display:table-header-group}
   tr,.keep{break-inside:avoid;page-break-inside:avoid}
   .sec-title{background:#E3F2FD;font-weight:700;text-align:left;padding:6px 8px}
-  .month-title{font-size:14px;font-weight:700;color:#0D47A1;border-bottom:2px solid #1565C0;margin:14px 0 6px;padding-bottom:4px;break-after:avoid;page-break-after:avoid}
+  .instr-text{margin:6px 0 10px;font-size:11px;line-height:1.7;color:#222}
+.instr-text p{margin:0 0 5px;text-align:right}
+.month-title{font-size:14px;font-weight:700;color:#0D47A1;border-bottom:2px solid #1565C0;margin:14px 0 6px;padding-bottom:4px;break-after:avoid;page-break-after:avoid}
   .sec-block{break-inside:auto}
   p{margin:6px 0}
   .sig-tbl,.sig-tbl td{border:none!important}
@@ -4263,13 +4303,15 @@ function printCurrentView() {
 }
 
 // ========== INSTRUCTION VIEW ==========
-let instFilter = { month: 'all', status: 'all', family: 'all' };
+let instFilter = { month: 'all', status: 'all', family: 'all', section: 'all', ids: [] };
 function instFiltered() {
   const cy = state.settings.currentYear;
   return state.instruments.filter(i => i.year === cy
     && (instFilter.month === 'all' || i.month === parseInt(instFilter.month))
     && (!instFilter.family || instFilter.family === 'all' || (((deviceFamily(i) || {}).id) || '_none') === instFilter.family)
-    && (instFilter.status === 'all' || (instFilter.status === 'notdone' ? i.status !== 'done' : i.status === instFilter.status)));
+    && (instFilter.status === 'all' || (instFilter.status === 'notdone' ? i.status !== 'done' : i.status === instFilter.status))
+    && (!instFilter.section || instFilter.section === 'all' || i.section === instFilter.section)
+    && (!instFilter.ids || !instFilter.ids.length || instFilter.ids.indexOf(i.id) !== -1));
 }
 // the device families present in the chosen month, for the print picker
 function instFamilyOptions() {
@@ -4280,36 +4322,65 @@ function instFamilyOptions() {
     if (instFilter.month !== 'all' && i.month !== parseInt(instFilter.month)) return;
     const f = deviceFamily(i);
     const key = f ? f.id : '_none';
-    if (!seen[key]) seen[key] = { key: key, label: f ? f.name : 'بدون نوع', count: 0 };
+    if (!seen[key]) seen[key] = { key: key, label: f ? typeDisplayName(f) : 'بدون نوع', count: 0 };
     seen[key].count++;
   });
   return Object.keys(seen).map(k => seen[k]).sort((a, b) => b.count - a.count);
 }
 function instNameOptions() { return instFamilyOptions(); }
-function buildInstructionDoc() {
+function instructionSelFromFilter() {
+  return { month: instFilter.month, section: instFilter.section || 'all', status: instFilter.status, family: instFilter.family || 'all', ids: (instFilter.ids || []).slice() };
+}
+// The devices a print covers: a whole month, one section, a status, a type, or a hand-picked list.
+function instructionList(sel) {
+  sel = sel || instructionSelFromFilter();
+  const cy = state.settings.currentYear;
+  const ids = sel.ids || [];
+  return state.instruments.filter(i => i.year === cy
+    && (sel.month === 'all' || i.month === parseInt(sel.month))
+    && (!sel.section || sel.section === 'all' || i.section === sel.section)
+    && (!sel.family || sel.family === 'all' || (((deviceFamily(i) || {}).id) || '_none') === sel.family)
+    && (sel.status === 'all' || (sel.status === 'notdone' ? i.status !== 'done' : i.status === sel.status))
+    && (!ids.length || ids.indexOf(i.id) !== -1));
+}
+function instructionSelLabel(sel) {
+  const parts = [];
+  parts.push(sel.month === 'all' ? 'كل الشهور' : MONTHS_AR[parseInt(sel.month)]);
+  if (sel.section && sel.section !== 'all') parts.push(sel.section);
+  if (sel.family && sel.family !== 'all') { const f = instFamilyOptions().find(o => o.key === sel.family); if (f) parts.push(f.label); }
+  if (sel.ids && sel.ids.length) parts.push(`${sel.ids.length} جهاز مختار`);
+  parts.push(sel.status === 'all' ? 'كل الحالات' : sel.status === 'notdone' ? 'غير المنفذ' : (STATUS_CFG[sel.status] || {}).label);
+  return parts.filter(Boolean).join(' — ');
+}
+// The instruction's own words, exactly as they came in the uploaded file.
+function instructionTextHtml() {
+  const t = (state.settings && Array.isArray(state.settings.instructionText)) ? state.settings.instructionText : [];
+  if (!t.length) return '';
+  return `<div class="instr-text">${t.map(p => `<p dir="auto">${kEsc(p)}</p>`).join('')}</div>`;
+}
+function buildInstructionDoc(sel) {
+  sel = sel || instructionSelFromFilter();
   const cy = state.settings.currentYear;
   const companyName = state.settings.companyName || 'ARABCAPS';
-  const list = instFiltered();
+  const list = instructionList(sel);
   const months = [...new Set(list.map(i => i.month))].sort((a, b) => a - b);
-  const stLabel = instFilter.status === 'all' ? 'كل الحالات' : instFilter.status === 'notdone' ? 'غير المنفذ' : (STATUS_CFG[instFilter.status] || {}).label;
-  const monLabel = instFilter.month === 'all' ? 'كل الشهور' : MONTHS_AR[parseInt(instFilter.month)];
-  const famSel = (!instFilter.family || instFilter.family === 'all') ? null : instFamilyOptions().find(o => o.key === instFilter.family);
-  const nameLabel = famSel ? famSel.label : '';
+  const label = instructionSelLabel(sel);
   let html = docLetterhead(companyName, `
     <div style="font-size:13px;font-weight:700;margin-top:4px">التعليمة — خطة المعايرة ${cy}</div>
-    <div style="font-size:11px;color:#555">${monLabel}${nameLabel ? ' — ' + nameLabel : ''} — ${stLabel} — إجمالي ${list.length} جهاز</div>
+    <div style="font-size:11px;color:#555">${kEsc(label)} — إجمالي ${list.length} جهاز</div>
     <div style="font-size:11px;color:#555">التاريخ: ${fmtDocDate(docDateValue('ins-date','instruction'))}</div>`);
+  html += instructionTextHtml();
   if (!list.length) return html + '<p style="text-align:center;color:#888">لا توجد أجهزة مطابقة للفلتر</p>';
   months.forEach(m => {
     const mInsts = list.filter(i => i.month === m);
-    html += `<div class="month-title">📅 ${MONTHS_AR[m]} ${cy} — ${mInsts.length} جهاز</div>`;
+    html += `<div class="month-title">${MONTHS_AR[m]} ${cy} — ${mInsts.length} جهاز</div>`;
     [...new Set(mInsts.map(i => i.section))].sort().forEach(sec => {
       const si = mInsts.filter(i => i.section === sec);
       html += `<div class="sec-block"><table class="quote-tbl"><thead>
-        <tr><th colspan="6" class="sec-title" style="text-align:left;background:#E3F2FD">Section: ${sec} (${si.length})</th></tr>
-        <tr><th>#</th><th>الجهاز</th><th>الموقع</th><th>الكود</th><th>الحالة</th><th>التنفيذ</th></tr></thead><tbody>
-        ${si.map((inst, idx) => `<tr><td>${idx + 1}</td><td>${inst.item}</td><td>${inst.location || ''}</td>
-          <td style="direction:ltr">${inst.code || ''}</td><td>${(STATUS_CFG[inst.status] || {}).label || ''}</td><td>${inst.executedDate || '—'}</td></tr>`).join('')}
+        <tr><th colspan="7" class="sec-title" style="text-align:left;background:#E3F2FD">Section: ${kEsc(sec)} (${si.length})</th></tr>
+        <tr><th>#</th><th>Type</th><th>Location</th><th>Schedule Date</th><th>Code</th><th>Executed</th><th>Status</th></tr></thead><tbody>
+        ${si.map((inst, idx) => `<tr><td>${idx + 1}</td><td>${kEsc(typeDisplayName(deviceFamily(inst)) || '—')}</td><td>${kEsc(inst.location || '')}</td>
+          <td style="direction:ltr">${inst.month}/${inst.year}</td><td style="direction:ltr">${kEsc(inst.code || '')}</td><td style="direction:ltr">${kEsc(inst.executedDate || '—')}</td><td>${(STATUS_CFG[inst.status] || {}).label || ''}</td></tr>`).join('')}
         </tbody></table></div>`;
     });
   });
@@ -4321,11 +4392,18 @@ function renderInstruction() {
     `<option value="${i + 1}" ${String(instFilter.month) === String(i + 1) ? 'selected' : ''}>${MONTHS_AR[i + 1]}</option>`).join('');
   const statusOpts = [['all', 'كل الحالات'], ['notdone', 'غير المنفذ']].concat(Object.entries(STATUS_CFG).map(([k, v]) => [k, v.label]))
     .map(([k, l]) => `<option value="${k}" ${instFilter.status === k ? 'selected' : ''}>${l}</option>`).join('');
+  const secs = [...new Set(state.instruments.filter(i => i.year === cy).map(i => i.section))].sort();
+  const secOpts = '<option value="all">كل الأقسام</option>' + secs.map(x =>
+    `<option value="${kEsc(x)}" ${instFilter.section === x ? 'selected' : ''}>${kEsc(x)}</option>`).join('');
+  const picks = (instFilter.ids || []).length;
+  const textLines = (state.settings.instructionText || []).length;
   document.getElementById('view-instruction').innerHTML = `<div class="card no-print">
     <div class="card-title">📋 التعليمة — خطة المعايرة ${cy}</div>
     <div class="form-grid" style="margin:8px 0">
       <div class="form-group"><label class="form-label">الشهر</label>
         <select class="form-select" ${state.isManager?'data-mgr-filter':''} onchange="instFilter.month=this.value;renderInstruction()">${monthOpts}</select></div>
+      <div class="form-group"><label class="form-label">القسم</label>
+        <select class="form-select" ${state.isManager?'data-mgr-filter':''} onchange="instFilter.section=this.value;renderInstruction()">${secOpts}</select></div>
       <div class="form-group"><label class="form-label">الحالة</label>
         <select class="form-select" ${state.isManager?'data-mgr-filter':''} onchange="instFilter.status=this.value;renderInstruction()">${statusOpts}</select></div>
       <div class="form-group"><label class="form-label">النوع</label>
@@ -4336,13 +4414,140 @@ function renderInstruction() {
       <div class="form-group"><label class="form-label">تاريخ التعليمة</label>
         ${docDateInput('ins-date','instruction','renderInstruction()')}</div>
     </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
       <button class="btn" onclick="printInstruction()">🖨️ طباعة</button>
       <button class="btn" onclick="downloadPrintPdf('instruction-print','التعليمة')">⬇️ تحميل PDF</button>
-        <button class="btn" onclick="downloadPrintDocx('instruction-print','التعليمة')">📝 تحميل Word</button>
+      <button class="btn" onclick="downloadPrintDocx('instruction-print','التعليمة')">تحميل Word</button>
       <button class="btn" onclick="sharePrint('instruction-print','التعليمة')">📤 مشاركة</button>
+      <button class="btn btn-primary" onclick="openPrintPicker()">🧾 طباعة مختارة</button>
+      <button class="btn" onclick="openDevicePicker()">🎯 تحديد أجهزة</button>
+      ${picks ? `<button class="btn" onclick="clearDevicePicks()">✖ إلغاء تحديد ${picks}</button>` : ''}
+    </div>
+    <div style="font-size:11px;color:var(--text2);margin-bottom:4px">
+      ${picks ? `هيتطبع ${instructionList().length} جهاز من الأجهزة المختارة` : `هيتطبع ${instructionList().length} جهاز حسب الفلتر`}
+    </div>
+    <div style="font-size:11px;color:var(--text3)">
+      نص التعليمة: ${textLines ? `${textLines} سطر محفوظ من ${kEsc(state.settings.instructionTextFile || 'الملف')}` : 'مفيش نص محفوظ'}
+      ${textLines ? `<button class="btn btn-xs" style="margin-right:6px" onclick="clearInstructionText()">🗑 حذف النص</button>` : ''}
     </div></div>
     <div id="instruction-print" class="quote-paper">${buildInstructionDoc()}</div>`;
+}
+// Choosing devices by hand, for the instruction view.
+let dpSel = [];
+function openDevicePicker() {
+  if (state.isManager) return;
+  dpSel = (instFilter.ids || []).slice();
+  showModal(`<div class="modal-title">تحديد أجهزة</div>
+    <div style="font-size:11px;color:var(--text2);margin-bottom:6px">اختار الأجهزة اللي تتطبع لوحدها. لو مدوستش على حاجة، الفلتر اللي فوق هو اللي يمشي.</div>
+    <div id="dp-body"></div>
+    <div class="modal-footer" style="display:flex;gap:6px">
+      <button class="btn" onclick="closeModal()">إلغاء</button>
+      <button class="btn btn-primary" onclick="applyDevicePicker()">تم</button></div>`);
+  dpRender();
+}
+function dpCandidates() {
+  return instructionList({ month: instFilter.month, section: instFilter.section || 'all', status: instFilter.status, family: instFilter.family || 'all', ids: [] });
+}
+function dpRender() {
+  const box = document.getElementById('dp-body');
+  if (!box) return;
+  const list = dpCandidates();
+  box.innerHTML = `<div style="display:flex;gap:6px;margin-bottom:6px">
+      <button class="btn btn-xs" onclick="dpAll(true)">تحديد الكل (${list.length})</button>
+      <button class="btn btn-xs" onclick="dpAll(false)">إلغاء التحديد</button></div>
+    <div style="max-height:50vh;overflow:auto;border:1px solid var(--border);border-radius:9px;padding:6px">
+    ${list.map(i => `<label style="display:flex;gap:6px;align-items:center;font-size:11px;padding:3px 0">
+      <input type="checkbox" ${dpSel.indexOf(i.id) !== -1 ? 'checked' : ''} onchange="dpToggle(${i.id}, this.checked)"/>
+      <span>${kEsc(i.item)} <span style="color:var(--text3)">— ${kEsc(i.section)} · ${MONTHS_AR[i.month]}</span></span></label>`).join('') || '<div style="font-size:11px;color:var(--text3)">مفيش أجهزة في الفلتر ده</div>'}
+    </div>`;
+}
+function dpToggle(id, on) {
+  if (on) { if (dpSel.indexOf(id) === -1) dpSel.push(id); } else dpSel = dpSel.filter(x => x !== id);
+}
+function dpAll(on) { dpSel = on ? dpCandidates().map(i => i.id) : []; dpRender(); }
+function applyDevicePicker() {
+  instFilter.ids = dpSel.slice();
+  closeModal(); renderInstruction();
+  toast(instFilter.ids.length ? `✅ ${instFilter.ids.length} جهاز مختار` : '✅ التحديد اتشال');
+}
+function clearDevicePicks() { instFilter.ids = []; renderInstruction(); }
+function clearInstructionText() {
+  if (mgrBlocked()) return;
+  if (!confirm('حذف نص التعليمة المحفوظ؟ الأجهزة والسجلات مش هتتأثر.')) return;
+  state.settings.instructionText = []; state.settings.instructionTextAt = ''; state.settings.instructionTextFile = '';
+  syncSettings(); renderInstruction(); toast('🗑 نص التعليمة اتشال');
+}
+// Print or export a slice of the instruction from the month screen too.
+let ppSel = null;
+function openPrintPicker(month) {
+  if (state.isManager) return;
+  const cy = state.settings.currentYear;
+  const secs = [...new Set(state.instruments.filter(i => i.year === cy).map(i => i.section))].sort();
+  ppSel = { month: (month === undefined || month === null || month === 'all') ? 'all' : String(month), section: 'all', status: 'all', ids: [] };
+  const monthOpts = '<option value="all">كل الشهور</option>' + Array.from({ length: 12 }, (_, i) =>
+    `<option value="${i + 1}" ${String(ppSel.month) === String(i + 1) ? 'selected' : ''}>${MONTHS_AR[i + 1]}</option>`).join('');
+  showModal(`
+    <div class="modal-title">طباعة / تصدير التعليمة</div>
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label">الشهر</label><select class="form-select" id="pp-month" onchange="ppRender()">${monthOpts}</select></div>
+      <div class="form-group"><label class="form-label">القسم</label><select class="form-select" id="pp-section" onchange="ppRender()">
+        <option value="all">كل الأقسام</option>${secs.map(x => `<option value="${kEsc(x)}">${kEsc(x)}</option>`).join('')}</select></div>
+    </div>
+    <div class="form-group"><label class="form-label">الحالة</label><select class="form-select" id="pp-status" onchange="ppRender()">
+      <option value="all">كل الحالات</option><option value="notdone">غير المنفذ</option>
+      ${Object.entries(STATUS_CFG).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></div>
+    <div class="form-group"><label class="form-label">أجهزة محددة (اختياري)</label>
+      <div style="display:flex;gap:6px;margin-bottom:4px">
+        <button class="btn btn-xs" onclick="ppAll(true)">تحديد الكل</button>
+        <button class="btn btn-xs" onclick="ppAll(false)">إلغاء التحديد</button></div>
+      <div id="pp-devices" style="max-height:110px;overflow:auto;border:1px solid var(--border);border-radius:9px;padding:6px"></div></div>
+    <div style="font-size:11px;color:var(--text2);margin:4px 0" id="pp-count"></div>
+    <div id="picker-print" class="quote-paper" style="max-height:32vh;overflow:auto;border:1px solid var(--border);border-radius:9px;padding:8px"></div>
+    <div class="modal-footer" style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="ppGo('print')">🖨️ طباعة</button>
+      <button class="btn" onclick="ppGo('pdf')">⬇️ PDF</button>
+      <button class="btn" onclick="ppGo('word')">Word</button>
+      <button class="btn" onclick="closeModal()">إغلاق</button></div>`);
+  ppRender();
+}
+function ppRead() {
+  if (!ppSel) return;
+  const m = document.getElementById('pp-month'), sec = document.getElementById('pp-section'), st = document.getElementById('pp-status');
+  if (m) ppSel.month = m.value;
+  if (sec) ppSel.section = sec.value;
+  if (st) ppSel.status = st.value;
+}
+function ppCandidates() {
+  return instructionList({ month: ppSel.month, section: ppSel.section, status: ppSel.status, family: 'all', ids: [] });
+}
+function ppRender() {
+  if (!ppSel) return;
+  ppRead();
+  const box = document.getElementById('pp-devices');
+  if (box) {
+    const cands = ppCandidates();
+    box.innerHTML = cands.map(i => `<label style="display:flex;gap:6px;align-items:center;font-size:11px;padding:2px 0">
+      <input type="checkbox" ${ppSel.ids.indexOf(i.id) !== -1 ? 'checked' : ''} onchange="ppToggle(${i.id}, this.checked)"/>
+      <span>${kEsc(i.item)} <span style="color:var(--text3)">— ${kEsc(i.section)} · ${MONTHS_AR[i.month]}</span></span></label>`).join('') || '<div style="font-size:11px;color:var(--text3)">مفيش أجهزة</div>';
+  }
+  const sel = { month: ppSel.month, section: ppSel.section, status: ppSel.status, family: 'all', ids: ppSel.ids.slice() };
+  const list = instructionList(sel);
+  const cnt = document.getElementById('pp-count');
+  if (cnt) cnt.textContent = `${list.length} جهاز هيتطبع${ppSel.ids.length ? ' — من الأجهزة المختارة' : ''}`;
+  const pv = document.getElementById('picker-print');
+  if (pv) pv.innerHTML = buildInstructionDoc(sel);
+}
+function ppToggle(id, on) {
+  if (on) { if (ppSel.ids.indexOf(id) === -1) ppSel.ids.push(id); } else ppSel.ids = ppSel.ids.filter(x => x !== id);
+  ppRender();
+}
+function ppAll(on) { ppSel.ids = on ? ppCandidates().map(i => i.id) : []; ppRender(); }
+function ppGo(kind) {
+  ppRead();
+  const sel = { month: ppSel.month, section: ppSel.section, status: ppSel.status, family: 'all', ids: ppSel.ids.slice() };
+  if (kind === 'print') { if (outBlocked()) return; openPrintWindow(buildInstructionDoc(sel), 'التعليمة'); return; }
+  if (kind === 'pdf') { downloadPrintPdf('picker-print', 'التعليمة'); return; }
+  if (kind === 'word') { downloadPrintDocx('picker-print', 'التعليمة'); return; }
 }
 function printInstruction() { if (outBlocked()) return; openPrintWindow(buildInstructionDoc(), 'التعليمة'); }
 
@@ -4983,6 +5188,8 @@ function showUploadInstruction() {
 }
 
 let pendingUploadData = null;
+let pendingInstructionText = null;
+let pendingInstructionFileName = '';
 
 
 // ----- Word (.docx) instruction parser: reads the tables, no libraries -----
@@ -5066,7 +5273,15 @@ function _parseDocxInstruction(xml) {
         executed: map.exec !== undefined ? /[√✓✔]|^\s*[vVyY]\s*$|yes|نعم|تم/.test(execTxt) : undefined });
     });
   });
-  return { rows, years: [...years], hasExec, skipped };
+  // the instruction's own words: paragraphs outside the tables that read like sentences
+  const texts = [];
+  Array.from(body.childNodes).forEach(node => {
+    if (node.namespaceURI !== W || node.localName !== 'p') return;
+    const t = txt(node);
+    if (!t || t.length < 20) return;
+    if (texts.indexOf(t) === -1) texts.push(t);
+  });
+  return { rows, years: [...years], hasExec, skipped, texts };
 }
 
 function previewUploadedFile() {
@@ -5083,6 +5298,9 @@ function previewUploadedFile() {
         parsed = res.rows;
         const cyNow = state.settings.currentYear;
         if (res.hasExec) note += `<div style="font-size:11px;color:var(--text2)">✔ عمود Executed: ${parsed.filter(p => p.executed).length} جهاز منفذ</div>`;
+        if (res.texts && res.texts.length) note += `<div style="font-size:11px;color:var(--text2)">📝 نص التعليمة: ${res.texts.length} سطر هيتحفظ ويتطبع مع التعليمة</div>`;
+        pendingInstructionText = (res.texts || []).slice();
+        pendingInstructionFileName = file.name;
         if (res.years.length && res.years.some(y => y !== cyNow)) note += `<div style="font-size:11px;color:var(--danger-dark)">⚠️ في الملف سنة غير ${cyNow}: ${res.years.join('، ')} — سيُستخدم الشهر فقط والسنة الحالية ${cyNow}</div>`;
         if (res.skipped) note += `<div style="font-size:11px;color:var(--danger-dark)">⚠️ تم تجاهل ${res.skipped} صف (بدون شهر مفهوم أو بدون قسم)</div>`;
       } else {
@@ -5105,6 +5323,7 @@ function previewUploadedFile() {
         document.getElementById('upload-preview').innerHTML = '<div style="color:var(--danger);font-size:12px">❌ لم يتم العثور على بيانات صحيحة في الملف</div>';
         return;
       }
+      if (!/\\.docx$/i.test(file.name)) { pendingInstructionText = []; pendingInstructionFileName = file.name; }
 
       pendingUploadData = parsed;
       const secCount = new Set(parsed.map(p => p.section)).size;
@@ -5131,6 +5350,17 @@ function confirmUploadInstruction() {
 
   const now = new Date(); const cm = now.getMonth()+1;
   const cy = state.settings.currentYear;
+  // the file's own text is kept with the instruction; a file without text clears the old one so an
+  // older instruction's objectives can never be printed on a newer plan
+  state.settings.instructionText = Array.isArray(pendingInstructionText) ? pendingInstructionText.slice() : [];
+  state.settings.instructionTextAt = new Date().toISOString();
+  state.settings.instructionTextFile = pendingInstructionFileName || '';
+  syncSettings();
+  const prevType = {};
+  (state.instruments || []).forEach(i => {
+    if (!i.typeId) return;
+    prevType[String(i.item || '').trim().toLowerCase() + '|' + String(i.code || '').trim().toLowerCase()] = i.typeId;
+  });
   state.instruments = pendingUploadData.map((d,i)=>({
     id: newUniqueId(), section:d.section, item:d.item, location:d.location, month:d.month, code:d.code,
     year: cy,
@@ -5138,7 +5368,10 @@ function confirmUploadInstruction() {
     // Nothing is stamped done with today's date any more: that was the phantom-completion bug.
     status: d.executed === true ? 'done' : (d.month<cm?'late':d.month===cm?'due':'pending'),
     executedDate: '',
-    notes:'', addedBy:'upload'
+    notes:'', addedBy:'upload',
+    // his own type choice follows the device by name + code, so a re-upload does not reset it
+    ...(prevType[String(d.item || '').trim().toLowerCase() + '|' + String(d.code || '').trim().toLowerCase()]
+      ? { typeId: prevType[String(d.item || '').trim().toLowerCase() + '|' + String(d.code || '').trim().toLowerCase()] } : {})
   }));
   pendingUploadData = null;
   saveToStorage(); fullReplaceInstruments(state.instruments); syncNextId(); closeModal(); openView('dashboard');
@@ -5692,39 +5925,127 @@ function deviceNameKey(s) {
 // "pressure". A family he sets by hand on a device always wins over the keyword match.
 // One family = one instrument. Anything that would put two different instruments behind one price is
 // split, and a name that cannot be placed is left unassigned for him to pick rather than guessed.
+
+// ===== one consistent line-icon set, drawn as inline SVG =====
+// A single pictogram family: 24x24 box, 1.6 stroke, no fill, currentColor. One key per device type, so the
+// same icon renders the same on every phone and carries no colour. The emoji that older saved rows carry are
+// mapped to their key, so nothing colourful survives an upgrade.
+
+// the three buttons inside a vault card, drawn with the same stroke as the type icons
+const UI_ICONS = {
+  add: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path d="M4 20h4l10-10a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5 17.5 10.5"/>',
+  trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/><path d="M10 11v5M14 11v5"/>'
+};
+function uiIcon(k, size) {
+  const p = UI_ICONS[k] || '';
+  const s = size || 15;
+  return `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${p}</svg>`;
+}
+
+const TYPE_ICONS = {
+  balance: '<path d="M12 4v16M7 20h10M4 7h16"/><path d="M4 7 1.8 13.2a2.9 2.9 0 0 0 4.4 0L4 7z"/><path d="M20 7l-2.2 6.2a2.9 2.9 0 0 0 4.4 0L20 7z"/>',
+  weights: '<path d="M8.5 9h7l1 11h-9z"/><path d="M10 9V6.5a2 2 0 0 1 4 0V9"/>',
+  incubator: '<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M4 10h16M8 6.8h.01M8 14h8"/>',
+  oven: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9.5h17M7 7.2h.01M10.5 7.2h.01M7 13h10"/>',
+  muffle: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><rect x="7" y="9" width="10" height="6" rx="1"/><path d="M3.5 9h3.5M17 9h3.5"/>',
+  fridge: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 10.5h12M9 6.5h.01M9 13.5h.01"/>',
+  freezer: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M12 7v10M9.5 8.5l5 7M14.5 8.5l-5 7"/>',
+  wbath: '<rect x="3.5" y="7" width="17" height="11" rx="2"/><path d="M7 11.5c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0"/><path d="M7 14.5c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0"/>',
+  flow: '<circle cx="12" cy="12" r="7.5"/><path d="M12 12l4.5-3"/><path d="M12 4.5v2M19.5 12h-2M12 19.5v-2M4.5 12h2"/>',
+  airvel: '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-3 2-4 3.5-3M14 12c3 0 4 2 3 3.5M12 14c0 3-2 4-3.5 3M10 12c-3 0-4-2-3-3.5"/>',
+  airsampler: '<rect x="6" y="9" width="12" height="11" rx="2"/><path d="M9 9V6.5a3 3 0 0 1 6 0V9"/><path d="M9.5 13h.01M12 13h.01M14.5 13h.01M9.5 16.5h.01M12 16.5h.01M14.5 16.5h.01"/>',
+  dpg: '<circle cx="12" cy="12" r="7.5"/><path d="M12 12l3.5-2.5M4.8 9.5H2M21.2 9.5H19"/>',
+  pg: '<circle cx="12" cy="12" r="7.5"/><path d="M12 12l3.5-2.5M12 4.5v1.5M19.5 12h-1.5M12 19.5V18M4.5 12H6"/>',
+  logger: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M7.5 14.5l3-4 2.5 2.5 3.5-4.5"/>',
+  hygro: '<path d="M12 3.5s5 5.6 5 9a5 5 0 0 1-10 0c0-3.4 5-9 5-9z"/><path d="M9.8 13.5a2.2 2.2 0 0 0 2.2 2.2"/>',
+  thermo: '<path d="M14 14.5V5a2 2 0 1 0-4 0v9.5a4 4 0 1 0 4 0z"/><path d="M12 9v6"/>',
+  thermal: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><circle cx="8" cy="12" r="1.6"/><path d="M12.5 10h5M12.5 14h5"/>',
+  rpm: '<circle cx="12" cy="12" r="3"/><path d="M12 4.5a7.5 7.5 0 1 0 7.5 7.5"/><path d="M19.5 4.5v4h-4"/>',
+  calip: '<path d="M4 4v16h4"/><path d="M8 4h4M8 20h4"/><path d="M16 4v9l4-2"/>',
+  micro: '<path d="M9 4.5h4v8H9z"/><path d="M7 12.5h8"/><path d="M11 12.5V19a2.5 2.5 0 0 1-5 0v-2"/><path d="M13 19.5h5"/>',
+  gonogo: '<rect x="3.5" y="9" width="7" height="9" rx="1"/><rect x="13.5" y="9" width="7" height="9" rx="1"/><path d="M6 6.5v2.5M16.5 6.5v2.5"/>',
+  visc: '<rect x="8" y="3.5" width="8" height="13" rx="2"/><path d="M12 16.5v3.5M8.5 20h7M10.5 7h3"/>',
+  hotplate: '<rect x="3.5" y="12" width="17" height="6" rx="1.5"/><path d="M8 9.5c0-1.5 1.5-1.5 1.5-3M12 9.5c0-1.5 1.5-1.5 1.5-3M16 9.5c0-1.5 1.5-1.5 1.5-3"/>',
+  conduct: '<path d="M13 3 6.5 13h5l-1 8 7.5-10.5h-5.2z"/>',
+  ph: '<path d="M8 3.5h8M9.5 3.5v6L6 18a2 2 0 0 0 1.8 2.5h8.4A2 2 0 0 0 18 18l-3.5-8.5v-6"/><path d="M8.2 14h7.6"/>',
+  chlorine: '<circle cx="12" cy="12" r="7.5"/><path d="M12 8.5s2.5 2.8 2.5 4.5a2.5 2.5 0 0 1-5 0c0-1.7 2.5-4.5 2.5-4.5z"/>',
+  friab: '<circle cx="11" cy="13" r="6.5"/><path d="M11 6.5c3-2.5 6.5-1 7.5 1.5"/><path d="M18.5 5v3.2h-3"/>',
+  hard: '<path d="M4 20h16"/><path d="M9 20V9h6v11"/><path d="M9 9 7 6h10l-2 3"/>',
+  pump: '<rect x="3.5" y="8" width="9" height="9" rx="2"/><path d="M12.5 12.5h4l3-3M6.5 8V5.5"/>',
+  volumeter: '<path d="M8 3.5h8v14.5a4 4 0 0 1-8 0z"/><path d="M8 9h8M8 13h8"/>',
+  generic: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><circle cx="12" cy="12" r="2"/>'
+};
+const EMOJI_ICON_KEY = {
+  '⚖️': 'balance', '🏋️': 'weights', '🌡️': 'incubator', '🔥': 'oven', '♨️': 'muffle', '❄️': 'fridge',
+  '🧊': 'freezer', '💧': 'wbath', '🌬️': 'flow', '🍃': 'airvel', '🧫': 'airsampler', '📉': 'dpg',
+  '🧭': 'pg', '📈': 'logger', '💦': 'hygro', '🌡': 'thermo', '🎛️': 'thermal', '⚙️': 'rpm', '📏': 'calip',
+  '🔬': 'micro', '✅': 'gonogo', '🧴': 'visc', '🍳': 'hotplate', '⚡': 'conduct', '🧪': 'ph',
+  '🧼': 'chlorine', '💊': 'friab', '🔨': 'hard', '⛽': 'pump', '🥛': 'volumeter', '📦': 'generic'
+};
+function typeIconKey(t) {
+  const v = (t && t.icon) ? String(t.icon) : '';
+  if (TYPE_ICONS[v]) return v;
+  if (EMOJI_ICON_KEY[v]) return EMOJI_ICON_KEY[v];
+  return 'generic';
+}
+function typeIconSvg(key, size) {
+  const k = TYPE_ICONS[key] ? key : 'generic';
+  const s = size || 18;
+  return `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${TYPE_ICONS[k]}</svg>`;
+}
+function familyIconHtml(t, size) {
+  return `<span class="ti-wrap">${typeIconSvg(typeIconKey(t), size || 18)}</span>`;
+}
+function pickTypeIcon(key) {
+  const inp = document.getElementById('kt-icon'); if (inp) inp.value = key;
+  document.querySelectorAll('#kt-icon-grid .ic-cell').forEach(c => c.classList.toggle('sel', c.getAttribute('data-k') === key));
+}
+
 const FAMILY_DEFS = [
-  { id: 't_balance', name: 'Balance (ميزان)', keys: ['balance', 'nagata', 'excel', 'spanish', 'ميزان', 'موازين', 'بلانس'] },
-  { id: 't_weight', name: 'Calibration Weights (سنجة)', keys: ['brass weight', 'calibrated mass', 'calibrated mas', 'weight set', 'سنجة', 'سنجه', 'وزنة', 'وزنه', 'أوزان'] },
-  { id: 't_incubator', name: 'Incubator (حضانة)', keys: ['incubator', 'انكيبيتور', 'انكبيتور', 'حضانة'] },
-  { id: 't_oven_dev', name: 'Oven (فرن)', keys: ['oven', 'اوفن', 'أوفن', 'فرن'] },
-  { id: 't_muffle', name: 'Muffle Furnace', keys: ['muffle'] },
-  { id: 't_fridge', name: 'Refrigerator (ثلاجة)', keys: ['refrigerator', 'refrigerated', 'refriger', 'fridge', 'ثلاجة'] },
-  { id: 't_freezer', name: 'Freezer (فريزر)', keys: ['freezer', 'deep freez', 'فريزر'] },
-  { id: 't_wbath', name: 'Water Bath', keys: ['water bath', 'watar bath', 'حمام مائي'] },
-  { id: 't_flowmeter', name: 'Flowmeter (فلوميتر)', keys: ['flowmeter', 'flow meter', 'فلو ميتر', 'فلوميتر'] },
-  { id: 't_airvel', name: 'Air Velocity Meter / Anemometer', keys: ['air velocity', 'anemometer', 'anemomiter', 'hot wire', 'vane'] },
-  { id: 't_airsampler', name: 'Air Sampler', keys: ['air sampler', 'air sampl', 'micro bio air', 'micro flow air', 'عينة هواء'] },
-  { id: 't_dpg', name: 'Differential Pressure Gauge (فرق ضغط)', keys: ['differential pressure', 'فرق ضغط'] },
-  { id: 't_pg', name: 'Pressure Gauge (ضغط)', keys: ['pressure gauge', 'pressure sensor', 'pressure transmitter', 'v.pressure', 'vacuum pressure', 'ضغط'] },
-  { id: 't_logger', name: 'Data Logger', keys: ['data logger', 'datalogger', 'داتا لوجر'] },
-  { id: 't_hygro', name: 'Thermo Hygrometer', keys: ['hygrometer', 'hugrometer', 'هيجرو'] },
-  { id: 't_thermo', name: 'Thermometer', keys: ['thermometer', 'ترمومتر'] },
-  { id: 't_thermal', name: 'Thermal Controller', keys: ['thermal control', 'temperature control', 'كنترولر'] },
-  { id: 't_rpm', name: 'RPM Meter / Tachometer', keys: ['rpm', 'rotational speed', 'tachometer'] },
-  { id: 't_calip', name: 'Caliper', keys: ['caliper', 'caliber', 'قدمة'] },
-  { id: 't_micrometer', name: 'Micrometer', keys: ['micrometer', 'ميكرومتر'] },
-  { id: 't_gonogo', name: 'Go & No Go Gauge', keys: ['go & no go', 'go / no go', 'no go', 'جو و نو جو'] },
-  { id: 't_visc', name: 'Viscometer', keys: ['viscometer', 'viscmeter', 'فيسكومتر'] },
-  { id: 't_hotplate', name: 'Hot Plate', keys: ['hot plate', 'hot stair', 'سخان'] },
-  { id: 't_conduct', name: 'Conductivity Meter', keys: ['conductivity', 'موصلية'] },
-  { id: 't_ph', name: 'pH Meter', keys: ['ph meter', 'ph-meter', 'جهاز ph'] },
-  { id: 't_chlorine', name: 'Chlorine Meter', keys: ['chlorine', 'كلور'] },
-  { id: 't_friab', name: 'Friability Tester', keys: ['friability', 'فرايبيلتي'] },
-  { id: 't_hard', name: 'Hardness Tester', keys: ['hardness', 'هاردنس'] },
-  { id: 't_pump', name: 'Dosing Pump', keys: ['dosing pump', 'مضخة'] },
-  { id: 't_volumeter', name: 'Volumeter', keys: ['volumeter', 'volume meter', 'volumetric', 'فوليوميتر'] }
+  { id: 't_balance', icon: 'balance', name: 'Balance', keys: ['balance', 'nagata', 'excel', 'spanish', 'ميزان', 'موازين', 'بلانس'] },
+  { id: 't_weight', icon: 'weights', name: 'Calibration Weights', keys: ['brass weight', 'calibrated mass', 'calibrated mas', 'weight set', 'سنجة', 'سنجه', 'وزنة', 'وزنه', 'أوزان'] },
+  { id: 't_incubator', icon: 'incubator', name: 'Incubator', keys: ['incubator', 'انكيبيتور', 'انكبيتور', 'حضانة'] },
+  { id: 't_oven_dev', icon: 'oven', name: 'Oven', keys: ['oven', 'اوفن', 'أوفن', 'فرن'] },
+  { id: 't_muffle', icon: 'muffle', name: 'Muffle Furnace', keys: ['muffle'] },
+  { id: 't_fridge', icon: 'fridge', name: 'Refrigerator', keys: ['refrigerator', 'refrigerated', 'refriger', 'fridge', 'ثلاجة'] },
+  { id: 't_freezer', icon: 'freezer', name: 'Freezer', keys: ['freezer', 'deep freez', 'فريزر'] },
+  { id: 't_wbath', icon: 'wbath', name: 'Water Bath', keys: ['water bath', 'watar bath', 'حمام مائي'] },
+  { id: 't_flowmeter', icon: 'flow', name: 'Flowmeter', keys: ['flowmeter', 'flow meter', 'فلو ميتر', 'فلوميتر'] },
+  { id: 't_airvel', icon: 'airvel', name: 'Air Velocity Meter / Anemometer', keys: ['air velocity', 'anemometer', 'anemomiter', 'hot wire', 'vane'] },
+  { id: 't_airsampler', icon: 'airsampler', name: 'Air Sampler', keys: ['air sampler', 'air sampl', 'micro bio air', 'micro flow air', 'عينة هواء'] },
+  { id: 't_dpg', icon: 'dpg', name: 'Differential Pressure Gauge', keys: ['differential pressure', 'فرق ضغط'] },
+  { id: 't_pg', icon: 'pg', name: 'Pressure Gauge', keys: ['pressure gauge', 'pressure sensor', 'pressure transmitter', 'v.pressure', 'vacuum pressure', 'ضغط'] },
+  { id: 't_logger', icon: 'logger', name: 'Data Logger', keys: ['data logger', 'datalogger', 'داتا لوجر'] },
+  { id: 't_hygro', icon: 'hygro', name: 'Thermo Hygrometer', keys: ['hygrometer', 'hugrometer', 'هيجرو'] },
+  { id: 't_thermo', icon: 'thermo', name: 'Thermometer', keys: ['thermometer', 'ترمومتر'] },
+  { id: 't_thermal', icon: 'thermal', name: 'Thermal Controller', keys: ['thermal control', 'temperature control', 'كنترولر'] },
+  { id: 't_rpm', icon: 'rpm', name: 'RPM Meter / Tachometer', keys: ['rpm', 'rotational speed', 'tachometer'] },
+  { id: 't_calip', icon: 'calip', name: 'Caliper', keys: ['caliper', 'caliber', 'قدمة'] },
+  { id: 't_micrometer', icon: 'micro', name: 'Micrometer', keys: ['micrometer', 'ميكرومتر'] },
+  { id: 't_gonogo', icon: 'gonogo', name: 'Go & No Go Gauge', keys: ['go & no go', 'go / no go', 'no go', 'جو و نو جو'] },
+  { id: 't_visc', icon: 'visc', name: 'Viscometer', keys: ['viscometer', 'viscmeter', 'فيسكومتر'] },
+  { id: 't_hotplate', icon: 'hotplate', name: 'Hot Plate', keys: ['hot plate', 'hot stair', 'سخان'] },
+  { id: 't_conduct', icon: 'conduct', name: 'Conductivity Meter', keys: ['conductivity', 'موصلية'] },
+  { id: 't_ph', icon: 'ph', name: 'pH Meter', keys: ['ph meter', 'ph-meter', 'جهاز ph'] },
+  { id: 't_chlorine', icon: 'chlorine', name: 'Chlorine Meter', keys: ['chlorine', 'كلور'] },
+  { id: 't_friab', icon: 'friab', name: 'Friability Tester', keys: ['friability', 'فرايبيلتي'] },
+  { id: 't_hard', icon: 'hard', name: 'Hardness Tester', keys: ['hardness', 'هاردنس'] },
+  { id: 't_pump', icon: 'pump', name: 'Dosing Pump', keys: ['dosing pump', 'مضخة'] },
+  { id: 't_volumeter', icon: 'volumeter', name: 'Volumeter', keys: ['volumeter', 'volume meter', 'volumetric', 'فوليوميتر'] }
 ];
 const FAMILY_TYPES = FAMILY_DEFS;
+
+// Type names show in English only. The Arabic keywords stay where they are — they are what matches his
+// uploaded device names — but the name itself carries no Arabic beside it, on screen or in a document.
+function typeDisplayName(t) {
+  if (!t) return '';
+  const def = FAMILY_TYPES.find(f => f.id === t.id);
+  let n = def ? def.name : String(t.name || '');
+  n = n.replace(/\s*\([^)]*[\u0600-\u06FF][^)]*\)\s*$/, '').trim();
+  return n || String(t.name || '');
+}
+
 function familyPool() {
   const rows = (state.priceList || []).filter(t => !t.aliasOf && !t.nameKey);
   const out = rows.slice();
@@ -5786,7 +6107,7 @@ function syncFamilyPrices() {
     seenFam[fam.id] = true;
     if ((state.priceList || []).some(r => r.id === fam.id)) return;
     if (isFamilyHidden(fam.id)) return;
-    const entry = { id: fam.id, name: fam.name, keys: (fam.keys || []).slice(), order: ++order };
+    const entry = { id: fam.id, name: fam.name, keys: (fam.keys || []).slice(), icon: fam.icon || 'generic', order: ++order };
     state.priceList.push(entry); added.push(entry);
   });
   if (added.length) { persistLocalOnly(); added.forEach(t => syncPriceType(t)); }
@@ -5813,7 +6134,7 @@ function convertPricesToDeviceNames() {
   FAMILY_DEFS.forEach(def => {
     const row = (state.priceList || []).find(t => t.id === def.id && !t.aliasOf);
     if (!row) return;
-    row.name = def.name; row.keys = def.keys.slice();
+    row.name = def.name; row.keys = def.keys.slice(); row.icon = def.icon || 'generic';
   });
   const added = syncFamilyPrices();
   // one single old price for a family moves onto the family line; different prices stay for him to decide
@@ -5831,9 +6152,142 @@ function convertPricesToDeviceNames() {
   const shown = (state.priceList || []).filter(t => !t.aliasOf).length;
   toast(`✅ الخزنة بقت ${shown} نوع`);
 }
+
+// He asked to clear the vault and start again with one icon per device type. This clears the price
+// lines and icons only: the instruction, the calibration records, the certificates and the archive are
+// untouched. The cleared lines are kept aside in settings, so he can put them back.
+function rebuildVault() {
+  if (state.isManager) return;
+  const list = state.priceList || [];
+  const msg = 'إعادة بناء الخزنة من الأول؟\n\n' +
+    `هنشيل ${list.length} بند/أيقونة موجودين دلوقتي وأسعارهم، ونجهز أيقونة لكل نوع جهاز من الأجهزة اللي عندك.\n` +
+    'الأجهزة نفسها في التعليمة، وسجلات المعايرة، والشهادات، والأرشيف مش هيتأثروا خالص.\n' +
+    'الأسعار القديمة هتتشال من الخزنة، وتقدر ترجعها بزر "استرجاع بنود الخزنة القديمة".\nنكمّل؟';
+  if (!confirm(msg)) return;
+  state.settings.vaultBackup = { at: new Date().toISOString(), rows: JSON.parse(JSON.stringify(list)) };
+  state.settings.hiddenFamilies = [];
+  // a family he picked by hand on a device is not thrown away by a rebuild: the icon stays even if no
+  // name matches it, because a device still points at it
+  const picked = {};
+  state.instruments.forEach(i => { if (i.typeId) picked[i.typeId] = true; });
+  const keepRows = list.filter(t => picked[t.id] && !t.aliasOf).map(t => JSON.parse(JSON.stringify(t)));
+  keepRows.forEach(t => { if (typeof t.price === 'number') delete t.price; });
+  state.priceList = keepRows;
+  const added = syncFamilyPrices();
+  persistLocalOnly(); syncSettings();
+  if (typeof renderKhazna === 'function') renderKhazna();
+  toast(`✅ الخزنة اتبنت من جديد — ${added} أيقونة`);
+}
+function restoreVaultBackup() {
+  if (state.isManager) return;
+  const b = state.settings.vaultBackup;
+  if (!b || !Array.isArray(b.rows) || !b.rows.length) { toast('مفيش نسخة قديمة محفوظة'); return; }
+  if (!confirm('ترجّع بنود الخزنة القديمة زي ما كانت؟ اللي اتعمل بعد إعادة البناء هيتشال.')) return;
+  state.priceList = JSON.parse(JSON.stringify(b.rows));
+  state.settings.vaultBackup = null;
+  persistLocalOnly(); syncSettings();
+  if (typeof renderKhazna === 'function') renderKhazna();
+  toast('✅ رجعت بنود الخزنة القديمة');
+}
+
+// His own choice of type beats the name. Every device carries typeId; the chip under its name opens a
+// picker, and picking a family writes typeId so the device joins it and stays there.
+function openTypePicker(instId) {
+  if (state.isManager) return;
+  const inst = state.instruments.find(i => i.id === instId); if (!inst) return;
+  const cur = inst.typeId || '';
+  const list = activePriceTypes();
+  const rows = list.map(t => {
+    const n = state.instruments.filter(i => (deviceFamily(i) || {}).id === t.id).length;
+    return `<div class="transfer-item" style="cursor:pointer" onclick="setDeviceType(${instId},'${kEsc(t.id)}')">
+      <div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px">${familyIconHtml(t, 15)}<span>${kEsc(typeDisplayName(t))}</span>${t.id === cur ? '<span style="color:var(--primary);font-weight:700">✓</span>' : ''}</div>
+      <div style="font-size:10px;color:var(--text3)">${n} جهاز</div></div>
+    </div>`;
+  }).join('');
+  showModal(`
+    <div class="modal-title">نوع الجهاز</div>
+    <div style="font-size:11px;color:var(--text2);margin-bottom:8px;line-height:1.8">${kEsc(inst.item)} — اختار الأيقونة اللي الجهاز يخش تحتها. اختيارك هو اللي بيمشي، مش الاسم.</div>
+    <div style="max-height:55vh;overflow:auto">
+      <div class="transfer-item" style="cursor:pointer" onclick="setDeviceType(${instId},'')">
+        <div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px">${familyIconHtml(deviceFamily({ item: inst.item, typeId: '' }) || { icon: 'generic' }, 15)}<span>تلقائي من الاسم</span>${!cur ? '<span style="color:var(--primary);font-weight:700">✓</span>' : ''}</div>
+        <div style="font-size:10px;color:var(--text3)">${typeDisplayName(deviceFamily({ item: inst.item, typeId: '' })) || 'مفيش نوع مطابق'}</div></div>
+      </div>
+      ${rows}
+    </div>
+    <div class="modal-footer"><button class="btn btn-block" onclick="closeModal()">إغلاق</button></div>`);
+}
+function setDeviceType(instId, typeId) {
+  if (state.isManager) return;
+  const inst = state.instruments.find(i => i.id === instId); if (!inst) return;
+  if (typeId) inst.typeId = typeId; else delete inst.typeId;
+  saveToStorage(); syncInstrument(inst);
+  closeModal();
+  syncFamilyPrices();
+  if (state.currentView === 'monthly') renderMonthlyKeepingPlace(instId);
+  else if (state.currentView === 'khazna') renderKhazna();
+  else render(state.currentView);
+  const fam = deviceFamily(inst);
+  toast(fam ? `✅ الجهاز اتحط تحت ${typeDisplayName(fam)}` : '↩ رجع تلقائي من الاسم');
+}
+// A device added by hand inside an icon, with no instruction upload.
+function addDeviceInFamily(familyId) {
+  if (state.isManager) return;
+  const fam = activePriceTypes().find(t => t.id === familyId);
+  if (!fam) return;
+  const sections = [...new Set(state.instruments.map(i => i.section))].sort();
+  const secOpts = sections.map(s => `<option value="${kEsc(s)}">${kEsc(s)}</option>`).join('');
+  const cy = state.settings.currentYear;
+  const cm = (new Date().getMonth() + 1);
+  const monthOpts = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${i + 1 === cm ? 'selected' : ''}>${MONTHS_AR[i + 1]}</option>`).join('');
+  showModal(`
+    <div class="modal-title">＋ جهاز جديد تحت ${kEsc(typeDisplayName(fam))}</div>
+    <div class="form-group"><label class="form-label">اسم الجهاز</label>
+      <input class="form-input" id="nd-item" placeholder="مثال: Balance X"/></div>
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label">الكود</label><input class="form-input" id="nd-code" style="direction:ltr"/></div>
+      <div class="form-group"><label class="form-label">الموقع</label><input class="form-input" id="nd-location"/></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label">القسم</label>
+        <select class="form-select" id="nd-section">${secOpts}<option value="__new__">➕ قسم جديد...</option></select>
+        <input class="form-input hidden" id="nd-newsec" style="margin-top:5px" placeholder="اسم القسم الجديد"/></div>
+      <div class="form-group"><label class="form-label">الشهر</label>
+        <select class="form-select" id="nd-month">${monthOpts}</select></div>
+    </div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:6px">السنة ${cy} — الجهاز هيدخل التعليمة زي أي جهاز تاني، ومش محتاج ترفع ملف.</div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal()">إلغاء</button>
+      <button class="btn btn-primary" onclick="saveNewDevice('${kEsc(familyId)}')">💾 حفظ</button></div>`);
+  setTimeout(() => {
+    const sel = document.getElementById('nd-section');
+    if (sel) sel.onchange = () => { const n = document.getElementById('nd-newsec'); if (n) n.classList.toggle('hidden', sel.value !== '__new__'); };
+  }, 30);
+}
+function saveNewDevice(familyId) {
+  if (mgrBlocked()) return;
+  const item = (document.getElementById('nd-item').value || '').trim();
+  if (!item) { alert('اكتب اسم الجهاز'); return; }
+  let section = document.getElementById('nd-section').value;
+  if (section === '__new__') section = (document.getElementById('nd-newsec').value || '').trim();
+  if (!section) { alert('اكتب القسم'); return; }
+  const cy = state.settings.currentYear;
+  const inst = {
+    id: newUniqueId(), section: section, item: item,
+    location: (document.getElementById('nd-location').value || '').trim(),
+    month: parseInt(document.getElementById('nd-month').value, 10) || (new Date().getMonth() + 1),
+    code: (document.getElementById('nd-code').value || '').trim(),
+    year: cy, status: 'due', executedDate: '', notes: '', addedBy: 'manual',
+    typeId: familyId
+  };
+  state.instruments.push(inst);
+  saveToStorage(); syncInstrument(inst); syncFamilyPrices(); closeModal();
+  renderKhazna();
+  const fam = deviceFamily(inst);
+  toast(fam ? `✅ اتضاف تحت ${typeDisplayName(fam)}` : '✅ اتضاف الجهاز');
+}
+
 function typeOptionsHtml(selId) {
   return '<option value="">تلقائي (من اسم الجهاز)</option>' +
-    activePriceTypes().map(t => `<option value="${kEsc(t.id)}" ${t.id === selId ? 'selected' : ''}>${kEsc(t.name)}</option>`).join('');
+    activePriceTypes().map(t => `<option value="${kEsc(t.id)}" ${t.id === selId ? 'selected' : ''}>${kEsc(typeDisplayName(t))}</option>`).join('');
 }
 function khaznaDiscountPct() {
   const p = parseFloat(state.settings.khaznaDiscount);
@@ -5855,7 +6309,7 @@ function khaznaData() {
     const p = (t && typeof t.price === 'number') ? t.price : null;
     mo.count++; mo.items.push({ inst: inst, t: t, p: p });
     const key = t ? t.id : '_none';
-    if (!mo.byType[key]) mo.byType[key] = { name: t ? t.name : 'بدون نوع', price: p, count: 0, sum: 0 };
+    if (!mo.byType[key]) mo.byType[key] = { name: t ? typeDisplayName(t) : 'بدون نوع', price: p, count: 0, sum: 0 };
     mo.byType[key].count++;
     if (p === null) mo.missing.push(inst); else { mo.total += p; mo.byType[key].sum += p; }
   });
@@ -5999,22 +6453,22 @@ function renderKhaznaPrices() {
   const visible = list.filter(t => !t.aliasOf);
   const hidden = list.filter(t => t.aliasOf);
   const cy = state.settings.currentYear;
+  const devs = {};
+  state.instruments.forEach(i => { if (i.year !== cy) return; const f = deviceFamily(i); if (f && f.id) (devs[f.id] = devs[f.id] || []).push(i); });
+  const unassigned = state.instruments.filter(i => i.year === cy && !deviceFamily(i)).length;
   const hiddenFams = hiddenFamilyIds().map(id => {
     const f = FAMILY_TYPES.find(x => x.id === id) || (state.priceList || []).find(x => x.id === id);
     return { id: id, name: f ? f.name : id };
   });
   const hiddenFamsCard = hiddenFams.length ? `<div class="card">
-    <div class="card-title">🙈 أنواع محذوفة من الخزنة (${hiddenFams.length})</div>
-    <div style="font-size:11px;color:var(--text3);line-height:1.8">الأنواع دي انت حذفتها من الخزنة. الأجهزة نفسها لسه في التعليمة وسجلات المعايرة زي ما هي. لو رجّعت النوع هيرجع من غير سعر.</div>
+    <div class="card-title">🙈 أيقونات محذوفة من الخزنة (${hiddenFams.length})</div>
+    <div style="font-size:11px;color:var(--text3);line-height:1.8">الأيقونات دي انت حذفتها. الأجهزة نفسها لسه في التعليمة وسجلات المعايرة زي ما هي. لو رجّعت الأيقونة هترجع من غير سعر.</div>
     ${hiddenFams.map(h => `<div class="kh-price-row">
       <div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600">${kEsc(h.name)}</div></div>
       ${canEdit ? `<button class="btn btn-xs" onclick="restoreHiddenFamily(${JSON.stringify(h.id).replace(/"/g, '&quot;')})">↩️ رجوع</button>` : ''}
     </div>`).join('')}
     ${canEdit && hiddenFams.length > 1 ? `<button class="btn btn-xs" style="margin-top:6px" onclick="restoreHiddenFamilies()">↩️ رجوع الكل</button>` : ''}
   </div>` : '';
-  const counts = {};
-  state.instruments.forEach(i => { if (i.year !== cy) return; const t = deviceFamily(i); if (t) counts[t.id] = (counts[t.id] || 0) + 1; });
-  const unassigned = state.instruments.filter(i => i.year === cy && !deviceFamily(i)).length;
   const pct = khaznaDiscountPct();
   const discountCard = `
     <div class="card">
@@ -6026,44 +6480,54 @@ function renderKhaznaPrices() {
         <span style="font-size:11px;color:var(--text3)">بتتخصم من إجمالي كل الشهور، وبتظهر في الملفات المطبوعة</span>
       </div>
     </div>`;
+  const head = `<div style="padding:12px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+      <div style="font-size:13px;font-weight:600">الخزنة — أيقونة لكل نوع جهاز، وجنبها سعر المعايرة</div>
+      ${canEdit ? `<div style="display:flex;gap:4px;flex-wrap:wrap">
+        <button class="btn btn-xs btn-primary" onclick="rebuildVault()">🔄 إعادة بناء الخزنة</button>
+        <button class="btn btn-xs btn-primary" onclick="openTypeModal('')">＋ أيقونة</button>
+        <button class="btn btn-xs" onclick="openPriceImport()">📥 استيراد الأسعار من ملف</button>
+        ${unassigned ? `<button class="btn btn-xs" style="background:var(--warning)" onclick="openUnassigned()">⚠️ ${unassigned} جهاز من غير أيقونة</button>` : ''}
+        ${state.settings.vaultBackup ? `<button class="btn btn-xs" onclick="restoreVaultBackup()">↩️ استرجاع بنود الخزنة القديمة</button>` : ''}
+      </div>` : ''}
+    </div>`;
   if (!list.length) {
-    box.innerHTML = discountCard + `<div class="card"><div class="empty-state"><div class="empty-icon">💰</div>
-      <div class="empty-text">لسه مفيش أنواع بأسعار${canEdit ? '' : ' — الأدمن هيجهزها'}</div>
-      ${canEdit ? '<button class="btn btn-primary" style="margin-top:10px" onclick="restoreDefaultTypes()">تجهيز أنواع الأجهزة من التعليمة</button>' : ''}</div></div>` + hiddenFamsCard;
+    box.innerHTML = discountCard + `<div class="card">${head}<div class="empty-state"><div class="empty-icon">💰</div>
+      <div class="empty-text">لسه مفيش أيقونات في الخزنة${canEdit ? '' : ' — الأدمن هيجهزها'}</div>
+      ${canEdit ? '<button class="btn btn-primary" style="margin-top:10px" onclick="rebuildVault()">إعادة بناء الخزنة من الأجهزة</button>' : ''}</div></div>` + hiddenFamsCard;
     return;
   }
   box.innerHTML = discountCard + `
     <div class="card" style="padding:0">
-      <div style="padding:12px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-        <div style="font-size:13px;font-weight:600">سعر معايرة النوع — بند واحد لكل نوع جهاز</div>
-        ${canEdit ? `<div style="display:flex;gap:4px;flex-wrap:wrap"><button class="btn btn-xs" onclick="openPriceImport()">📥 استيراد الأسعار من ملف</button><button class="btn btn-xs btn-primary" onclick="convertPricesToDeviceNames()">🧩 أنواع الأجهزة</button><button class="btn btn-xs btn-primary" onclick="openTypeModal('')">+ نوع</button>${unassigned ? `<button class="btn btn-xs" style="background:var(--warning)" onclick="openUnassigned()">⚠️ ${unassigned} جهاز من غير نوع</button>` : ''}</div>` : ''}
+      ${head}
+      <div class="kh-grid">
+        ${visible.map(t => {
+          const mine = devs[t.id] || [];
+          const n = mine.length;
+          const hasPrice = typeof t.price === 'number';
+          const aliasPriced = list.filter(a => a.aliasOf === t.id && typeof a.price === 'number');
+          const old = aliasPriced.filter(a => typeof t.price === 'number' && a.price !== t.price);
+          const hint = aliasPriced.filter(a => typeof t.price !== 'number');
+          const names = [];
+          mine.forEach(i => { const nm = String(i.item || '').trim(); if (nm && names.indexOf(nm) === -1) names.push(nm); });
+          return `<div class="kh-card">
+            <div class="ic">${familyIconHtml(t, 24)}</div>
+            <div class="nm">${kEsc(typeDisplayName(t))}</div>
+            <div class="ct">${n} جهاز${(!hasPrice && n) ? ' · ⚠️ بدون سعر' : ''}</div>
+            ${old.length ? `<div class="ct" style="color:var(--warning-dark)">⚠️ أسعار قديمة مختلفة: ${old.map(a => fmtMoney(a.price) + ' (' + kEsc(a.name) + ')').join(' — ')}</div>` : ''}
+            ${hint.length ? `<div class="ct" style="color:var(--warning-dark)">⚠️ سعر قديم محفوظ: ${hint.map(a => fmtMoney(a.price) + ' (' + kEsc(a.name) + ')').join(' — ')}</div>` : ''}
+            <input type="number" inputmode="decimal" min="0" step="any" class="kh-price-input" style="width:100%" value="${hasPrice ? t.price : ''}" placeholder="السعر"
+              ${canEdit ? '' : 'disabled'} onchange="setTypePrice('${kEsc(t.id)}', this.value)"/>
+            ${canEdit ? `<div class="acts"><button class="btn btn-xs" data-act="add" title="إضافة جهاز تحت الأيقونة" onclick="addDeviceInFamily('${kEsc(t.id)}')">${uiIcon('add', 15)}</button><button class="btn btn-xs" data-act="edit" title="تعديل الأيقونة" onclick="openTypeModal('${kEsc(t.id)}')">${uiIcon('edit', 15)}</button><button class="btn btn-xs btn-danger" data-act="del" title="حذف الأيقونة" onclick="deleteType('${kEsc(t.id)}')">${uiIcon('trash', 15)}</button></div>` : ''}
+            ${names.length ? `<details><summary>الأجهزة (${names.length})</summary><ul>${names.slice(0, 12).map(nm => `<li>${kEsc(nm)}</li>`).join('')}${names.length > 12 ? `<li>+ ${names.length - 12}</li>` : ''}</ul></details>` : ''}
+          </div>`;
+        }).join('')}
       </div>
-      ${visible.map(t => {
-        const n = counts[t.id] || 0;
-        const hasPrice = typeof t.price === 'number';
-        const aliasPriced = list.filter(a => a.aliasOf === t.id && typeof a.price === 'number');
-        const old = aliasPriced.filter(a => typeof t.price === 'number' && a.price !== t.price);
-        const hint = aliasPriced.filter(a => typeof t.price !== 'number');
-        return `<div class="kh-price-row">
-          <div style="flex:1;min-width:0">
-            <div style="font-size:12px;font-weight:600">${kEsc(t.name)}</div>
-            <div style="font-size:10px;color:${(!hasPrice && n) ? 'var(--warning-dark)' : 'var(--text3)'}">${n} جهاز${(!hasPrice && n) ? ' · ⚠️ بدون سعر' : ''}</div>
-            ${old.length ? `<div style="font-size:10px;color:var(--warning-dark)">⚠️ أسعار قديمة مختلفة على نفس النوع: ${old.map(a => fmtMoney(a.price) + ' (' + kEsc(a.name) + ')').join(' — ')}</div>` : ''}
-            ${hint.length ? `<div style="font-size:10px;color:var(--warning-dark)">⚠️ سعر قديم محفوظ: ${hint.map(a => fmtMoney(a.price) + ' (' + kEsc(a.name) + ')').join(' — ')}</div>` : ''}
-          </div>
-          <input type="number" inputmode="decimal" min="0" step="any" class="kh-price-input" value="${hasPrice ? t.price : ''}" placeholder="السعر"
-            ${canEdit ? '' : 'disabled'} onchange="setTypePrice('${kEsc(t.id)}', this.value)"/>
-          <span style="font-size:11px;color:var(--text3)">جنيه</span>
-          ${canEdit ? `<button class="btn btn-xs" onclick="openTypeModal('${kEsc(t.id)}')">✏️</button>` : ''}
-          ${canEdit ? `<button class="btn btn-xs btn-danger" title="حذف النوع من الخزنة" onclick="deleteType('${kEsc(t.id)}')">🗑</button>` : ''}
-        </div>`;
-      }).join('')}
     </div>
     ${hidden.length ? `<div class="card">
       <div class="card-title">🗂 بنود قديمة (مخفية)</div>
-      <div style="font-size:11px;color:var(--text3);line-height:1.8">البنود دي كانت لكل موديل على حدة أو بنوع قديم، ومش بتظهر كسطر في الخزنة. أسعارها محفوظة زي ما هي.</div>
+      <div style="font-size:11px;color:var(--text3);line-height:1.8">البنود دي كانت لكل موديل على حدة أو بنوع قديم، ومش بتظهر كأيقونة. أسعارها محفوظة زي ما هي.</div>
       ${hidden.map(t => `<div class="kh-price-row">
-        <div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600">${kEsc(t.name)}</div>
+        <div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600">${kEsc(typeDisplayName(t))}</div>
           <div style="font-size:10px;color:var(--text3)">سعر محفوظ: ${typeof t.price === 'number' ? fmtMoney(t.price) + ' جنيه' : 'بدون سعر'}</div></div>
         ${canEdit ? `<button class="btn btn-xs" onclick="openTypeModal('${kEsc(t.id)}')">✏️</button>` : ''}
         ${canEdit ? `<button class="btn btn-xs btn-danger" onclick="deleteType('${kEsc(t.id)}')">🗑</button>` : ''}
@@ -6227,9 +6691,13 @@ function openTypeModal(id) {
   if (state.isManager) return;
   const t = id ? (state.priceList || []).find(x => x.id === id) : null;
   showModal(`
-    <div class="modal-title">${t ? 'تعديل البند' : 'بند جديد'}</div>
-    <div class="form-group"><label class="form-label">اسم البند</label>
-      <input class="form-input" id="kt-name" value="${kEsc(t ? t.name : '')}"/></div>
+    <div class="modal-title">${t ? 'تعديل الأيقونة' : 'أيقونة جديدة'}</div>
+    <div class="form-group"><label class="form-label">الأيقونة</label>
+      <input type="hidden" id="kt-icon" value="${typeIconKey(t || { icon: 'generic' })}"/>
+      <div id="kt-icon-grid" class="ic-grid">${Object.keys(TYPE_ICONS).map(k => `<button type="button" class="ic-cell${k === typeIconKey(t || { icon: 'generic' }) ? ' sel' : ''}" data-k="${k}" onclick="pickTypeIcon('${k}')">${typeIconSvg(k, 20)}</button>`).join('')}</div>
+      <div style="font-size:10px;color:var(--text3);margin-top:4px">اضغط على الأيقونة اللي تعجبك — كلها بنفس الشكل واللون.</div></div>
+    <div class="form-group"><label class="form-label">اسم الأيقونة</label>
+      <input class="form-input" id="kt-name" value="${kEsc(t ? typeDisplayName(t) : '')}"/></div>
     <div class="form-group"><label class="form-label">كلمات من اسم الجهاز بتحدد النوع ده (مفصولة بفاصلة)</label>
       <textarea class="form-textarea" id="kt-keys" rows="3" style="direction:ltr">${kEsc(t ? (t.keys || []).join(', ') : '')}</textarea>
       <div style="font-size:10px;color:var(--text3);margin-top:4px">أي جهاز اسمه فيه واحدة من الكلمات دي بيدخل النوع ده (بالإنجليزي)، زي: balance</div></div>
@@ -6245,12 +6713,14 @@ function saveTypeModal(id) {
   if (!name) { alert('اكتب اسم النوع'); return; }
   const keys = document.getElementById('kt-keys').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
   let t;
+  const iconRaw = (document.getElementById('kt-icon').value || '').trim();
+  const icon = TYPE_ICONS[iconRaw] ? iconRaw : 'generic';
   if (id) {
     t = (state.priceList || []).find(x => x.id === id); if (!t) return;
-    t.name = name; t.keys = keys;
+    t.name = name; t.keys = keys; t.icon = icon;
   } else {
     const maxOrder = (state.priceList || []).reduce((m, x) => Math.max(m, x.order || 0), 0);
-    t = { id: 't' + newUniqueId(), name: name, keys: keys, order: maxOrder + 1 };
+    t = { id: 't' + newUniqueId(), name: name, keys: keys, icon: icon, order: maxOrder + 1 };
     state.priceList.push(t);
   }
   persistLocalOnly(); syncPriceType(t); closeModal(); renderKhazna(); toast('✅ تم الحفظ');
@@ -6265,7 +6735,7 @@ function deleteType(id) {
   const cy = state.settings.currentYear;
   const used = state.instruments.filter(i => i.year === cy && (deviceFamily(i) || {}).id === id).length;
   const aliases = (state.priceList || []).filter(a => a.aliasOf === id && a.id !== id);
-  const msg = `حذف نوع "${t.name}" من الخزنة؟\n\n` +
+  const msg = `حذف نوع "${typeDisplayName(t)}" من الخزنة؟\n\n` +
     'ده بيشيل بند السعر من الخزنة بس. الأجهزة في التعليمة وسجلات المعايرة مش هتتأثر.\n' +
     (used ? `${used} جهاز من النوع ده هيفضل في التعليمة من غير سعر لحد ما ترجّع النوع أو تحدد له نوع تاني.\n` : '') +
     (typeof t.price === 'number' ? `السعر المحفوظ (${fmtMoney(t.price)} جنيه) هيتشال مع البند.\n` : '') +
@@ -6282,7 +6752,7 @@ function openUnassigned() {
   const list = unassignedDevices();
   if (!list.length) { closeModal(); renderKhazna(); return; }
   const canEdit = !state.isManager;
-  const opts = '<option value="">اختر النوع</option>' + activePriceTypes().map(t => `<option value="${kEsc(t.id)}">${kEsc(t.name)}</option>`).join('');
+  const opts = '<option value="">اختر النوع</option>' + activePriceTypes().map(t => `<option value="${kEsc(t.id)}">${kEsc(typeDisplayName(t))}</option>`).join('');
   showModal(`
     <div class="modal-title">أجهزة من غير نوع (${list.length})</div>
     <div style="font-size:11px;color:var(--text2);margin-bottom:8px;line-height:1.8">اختار نوع لكل جهاز، أو ضيف كلمة من اسمه في نوع موجود (من ✏️ جنب النوع) وكل الأجهزة اللي زيه هتتصنف مرة واحدة.</div>
@@ -6485,7 +6955,7 @@ init();
 // ===================== LANGUAGE (AR / EN) =====================
 // Translates only the interface. Device data (names, sections, locations, codes) is never touched.
 (function () {
-  const EN = {"من غير نوع": "with no type", "سعر قديم محفوظ": "an old saved price", "أسعار قديمة مختلفة على نفس النوع": "different old prices on the same type", "سعر معايرة النوع — بند واحد لكل نوع جهاز": "Price per type — one line per device family", "🧩 أنواع الأجهزة": "🧩 Device types", "🙈 أنواع محذوفة من الخزنة": "🙈 Types deleted from the vault", "الأنواع دي انت حذفتها من الخزنة. الأجهزة نفسها لسه في التعليمة وسجلات المعايرة زي ما هي. لو رجّعت النوع هيرجع من غير سعر.": "You deleted these types from the vault. The devices themselves are still in the instruction and the calibration records are unchanged. Restoring a type brings it back without a price.", "أسعار قديمة مختلفة على نفس النوع": "different old prices on the same type", "🗂 بنود قديمة (مخفية)": "🗂 Old lines (hidden)", "البنود دي كانت لكل موديل على حدة أو بنوع قديم، ومش بتظهر كسطر في الخزنة. أسعارها محفوظة زي ما هي.": "These lines were per model or an old type and are not shown as vault lines. Their prices are kept as they are.", "كل الأنواع": "All types", "النوع": "Type", "بدون نوع": "no type", "لسه مفيش أنواع بأسعار": "No types with prices yet", "تجهيز أنواع الأجهزة من التعليمة": "Set up device types from the instruction", "↩️ رجوع": "↩️ Restore", "رجوع الكل": "Restore all", "🙈 بنود محذوفة من الخزنة": "🙈 Lines deleted from the vault", "البنود دي انت حذفتها من الخزنة. الجهاز نفسه لسه في التعليمة وسجلات المعايرة زي ما هي. لو رجّعت البند هيرجع من غير سعر.": "You deleted these lines from the vault. The device itself is still in the instruction and the calibration records are unchanged. Restoring a line brings it back without a price.", "🗑 اتحذف من الخزنة — تقدر ترجعه من \"بنود محذوفة\"": "🗑 Deleted from the vault — you can restore it from \"deleted lines\"", "سعر قديم محفوظ على بند مخفي": "an old price kept on a hidden line", "تعديل البند": "Edit line", "بند جديد": "New line", "اسم البند": "Line name", "🗑 تم حذف البند من الخزنة": "🗑 The line was deleted from the vault", "حذف البند من الخزنة": "Delete the line from the vault", "🗂 بنود قديمة بنفس أسماء الأجهزة (مخفية)": "🗂 Old lines with the same device names (hidden)", "البنود دي اسمها بيدل على نفس الجهاز اللي فوق، فمش بتظهر كسطر تاني. أسعارها محفوظة زي ما هي.": "These lines name the same device as the line above, so they are not shown as a second line. Their prices are kept as they are.", "سعر قديم مختلف": "an old price differs", "سعر محفوظ": "saved price", "📂 فتح السنة": "📂 Open year", "عرض وطباعة فقط": "view and print only", "دي سنة مؤرشفة. بتفتحها تشوفها وتطبعها، ومفيش تعديل ولا حذف من هنا. السنة الشغّالة عندك لسه": "This is an archived year. You can open it, look and print; there is no editing or deleting here. Your working year is still", "رجوع للسنة الحالية": "Back to the current year", "عرض فقط، مفيش تعديل": "view only, no editing", "تجهيز بنود الأجهزة من التعليمة": "Set up device lines from the instruction", "لسه مفيش بنود أسعار": "No price lines yet", "سعر معايرة الجهاز الواحد — بند لكل اسم جهاز": "Price per device — one line per device name", "📥 استيراد أسعار الأجهزة من ملف": "📥 Import device prices from a file", "ملف Excel أو CSV أو Word (.docx). في الوورد هقرأ أول جدول في الملف.": "Excel, CSV or Word (.docx) file. For Word the first table in the file is read.", "أول صف عناوين، وبعده عمودين: اسم الجهاز، وسعر معايرة الجهاز الواحد بالجنيه.": "First row is the header, then two columns: device name, and the calibration price per device in EGP.", "الأسماء بتتقارن بأسماء الأجهزة اللي في الخزنة. الاسم اللي مش موجود في الخزنة مش هيتضاف ومش هيتخمن — هيظهرلك هنا تراجعه.": "Names are matched against the device names in the vault. A name that is not in the vault is neither added nor guessed — it shows here for you to check.", "الاسم في الملف": "Name in file", "مش موجود في الخزنة": "Not in the vault", "اسم مش موجود في الخزنة (مش هيتضاف)": "name(s) not in the vault (will not be added)", "الأسماء اللي مش موجودة في الخزنة مش هتتضاف ولا هتتخمن — راجعها": "Names that are not in the vault are neither added nor guessed — check them", "🔤 أسماء الأجهزة": "🔤 Device names", "بند لكل اسم جهاز": "One line per device name", "هيتم عمل بند لكل اسم جهاز لوحده من التعليمة، وهنشيل الأنواع القديمة اللي كانت بتجمع الأجهزة (زي Incubator / Oven / Fridge / Water Bath) بأسعارها. أي سعر كنت حاطه على الأنواع دي هيتشال، وأي سعر على بند باسم جهاز هيفضل زي ما هو. نكمّل؟": "This creates one line per device name from the instruction and removes the old grouped types (like Incubator / Oven / Fridge / Water Bath) with their prices. Any price on a device-name line stays. Continue?", "بند لكل اسم جهاز — من التعليمة": "One line per device name — from the instruction", "كل الأجهزة": "All devices", "الجهاز (بالاسم)": "Device (by name)", "🖨️ طباعة المتشابهات": "🖨️ Print duplicates", "⬇️ PDF المتشابهات": "⬇️ PDF duplicates", "الأجهزة المتكررة في أكتر من شهر": "Devices repeated in more than one month", "🖨️ طباعة الشهر": "🖨️ Print month", "⬇️ PDF الشهر": "⬇️ PDF month", "🖨️ طباعة السنة": "🖨️ Print year", "أرشيف سنة": "Archive of year", "الشهر": "Month", "تاريخ التنفيذ": "Execution date", "🧩 تحديث الأنواع": "🧩 Update types", "هيضيف الأنواع الافتراضية الناقصة (Incubator، Oven، Fridge، Water Bath، Air Flow، Air Sampler، Volumeter) من غير ما يمسح أنواعك أو أسعارك. الأجهزة اللي اسمها بيطابق نوع جديد هتتنقل عليه. نكمّل؟": "This adds the missing default types (Incubator, Oven, Fridge, Water Bath, Air Flow, Air Sampler, Volumeter) without deleting your types or prices. Devices whose name matches a new type move to it. Continue?", "✅ تم تحديث الأنواع": "✅ Types updated", "مقفول — الدخول بكلمة سر": "Off — login with the password", "فتح بدون باسورد": "Open without a password", "شغّال — البرنامج بيفتح على طول": "On — the app opens straight in", "مقفول — الدخول بكلمة السر": "Off — login with the password", "⚠️ لو شغّلته، أي حد معاه اللينك يقدر يعدّل ويمسح من غير كلمة سر.": "⚠️ If this is on, anyone with the link can edit and delete without a password.", "🔓 البرنامج هيفتح من غير كلمة سر": "🔓 The app will open without a password", "🔒 رجعت كلمة السر": "🔒 The password is back", "فتح البرنامج بدون كلمة سر؟ أي حد معاه اللينك هيعرف يعدّل ويمسح.": "Open the app without a password? Anyone with the link will be able to edit and delete.", "جاري المزامنة": "Syncing", "عمليات في الانتظار": "operations waiting", "الشهر كله منفذ": "The whole month is executed", "في الوورد هقرأ أول جدول في الملف.": "In Word the first table in the file is read.", "الفرز": "sorting", "في كل الملفات": "in all files", "لسه متنفذش": "not executed yet", "تاريخ الخطاب": "Letter date", "تاريخ التعليمة": "Instruction date", "تاريخ": "Date", "استيراد الأسعار": "Import prices", "استيراد أسعار الأنواع من ملف": "Import type prices from a file", "ملف": "file", "أول صف عناوين، وبعده عمودين:": "First row is the header, then two columns:", "اسم النوع": "Type name", "سعر معايرة الجهاز الواحد بالجنيه": "Calibration price per device in EGP", "اسم النوع لازم يكون زي اللي في القايمة (أو جزء منه)، وهتشوف المطابقة قبل التطبيق.": "The type name must match the list (or part of it); the match is shown before applying.", "صف": "row", "جاهز للتطبيق": "ready to apply", "النوع في الملف": "Type in file", "سعر غير صالح": "Invalid price", "النوع غير موجود": "Type not found", "مطابق: ": "Match: ", "تطبيق": "Apply", "سعر": "Price", "رقم الشهادة": "Certificate number", "رقم الشهادة (إن وُجد)": "Certificate number (if any)", "معمل المعايرة": "Calibration lab", "شركة / معمل المعايرة": "Company / calibration lab", "كارت تاريخ الجهاز": "Device history card", "السنة": "Year", "شهر المعايرة": "Calibration month", "تصدير PDF": "Export PDF", "تصدير": "Export", "صور الشهادة": "Certificate photos", "الشهادة": "certificate", "سجل الجهاز": "Device history", "اتركه فارغاً إذا لسه مجاتش": "Leave empty if it has not arrived yet", "كل الأرشيف محفوظ — الحذف يدوي بتأكيد": "All archive years are kept — deletion is manual and confirmed", "؟ الأجهزة اللي فيه هتبقى من غير نوع لحد ما تختارلها نوع تاني": "? Its devices will have no type until you pick another type for them", "؟ سيتم ترحيل بيانات": "? Data will be migrated", "أبريل": "April", "أبقيه هنا": "Keep here", "أجهزة من غير نوع": "Devices without a type", "أدخل كلمة السر": "Enter password", "أدخل كلمة السر الجديدة": "Enter the new password", "أدمن": "Admin", "أرشيف": "Archive", "أرشيف سنة": "Archive of year", "أعد الكتابة": "Re-type", "أغسطس": "August", "أكتوبر": "October", "أو": "or", "أي جهاز اسمه فيه واحدة من الكلمات دي بيدخل النوع ده (بالإنجليزي)، زي": "Any device whose name contains one of these words is assigned to this type (in English), e.g.", "أي ملاحظات": "Any notes", "إجمالي": "Total", "إجمالي الأجهزة": "Total devices", "إجمالي السنة": "Year total", "إجمالي الشهر": "Month total", "إرجاع الأجهزة لشهورها الأصلية": "Restore devices to their original months", "إرسال عرض سعر معايرة": "Send a calibration price quote", "إضافة": "Add", "إضافة جهاز": "Add device", "إضافة جهاز جديد": "Add new device", "إضافة سنة": "Add year", "إضافة سنة جديدة": "Add new year", "إعادة تهيئة البيانات": "Reset data", "إعدادات": "Settings", "إغلاق": "Close", "إلغاء": "Cancel", "إلغاء التحديد": "Deselect", "إلغاء الكل": "Deselect all", "إلى": "to", "إلى الأرشيف": "To archive", "إلى شهر": "To month", "اتحذف": "Deleted", "اتركه فارغاً إذا غير موجود": "Leave empty if not available", "اختار نوع لكل جهاز، أو ضيف كلمة من اسمه في نوع موجود (من": "Pick a type for each device, or add a word from its name to an existing type (from", "اختر": "Select", "اختر النوع": "Select type", "اختر ملف": "Choose file", "اختر ملف أولاً": "Choose a file first", "اختيار صورة": "Choose photo", "اختياري": "optional", "استبدال كل الأجهزة": "Replace all devices", "استعادة": "Restore", "اسم الجهاز": "Device name", "اسم الشركة": "Company name", "اسم القسم الجديد": "New section name", "اسم النوع": "Type name", "اسم شركة المعايرة": "Calibration company name", "اسم مسؤول المعايرة": "Calibration officer name", "اضغط على الإطار لإضافة صورة — يمكن إضافة حتى 4 صور": "Tap the frame to add a photo — up to 4 photos", "اعرض كل الأجهزة المتشابهة واختار الشهر اللي تفضل فيه": "Show all similar devices and choose the month to keep them in", "اعمل معاينة أولاً": "Preview first", "اكتب اسم النوع": "Enter the type name", "الأجهزة المتكررة في أكتر من شهر": "Devices repeated in more than one month", "الأجهزة المعطلة": "Faulty devices", "الأجهزة غير المنفذة في": "Devices not executed in", "الأدمن هيجهزها": "The admin will set them up", "الأرشيف": "Archive", "الأشهر": "Months", "الإبقاء على": "Keeping", "الإجمالي": "Total", "الإجمالي قبل الخصم": "Total before discount", "الإصدار": "Version", "الإعدادات": "Settings", "الاتصال بقاعدة البيانات": "Database connection", "الاسم والقسم مطلوبان": "Name and section are required", "الانتقال لسنة": "Go to year", "التاريخ": "Date", "التعليمة": "Instruction", "التعليمة الكاملة": "Full instruction", "التعليمة — خطة المعايرة": "Instruction — calibration plan", "التقدم حسب القسم": "Progress by section", "التنفيذ": "Execution", "الجدول": "Schedule", "الجهاز": "Device", "الجهاز بيتحسب لما تدوس زرار": "The device is counted when you press", "الجهاز ده موجود في": "This device exists in", "الحالة": "Status", "الخزنة": "Treasury", "الخزنة وتكلفة المعايرة": "Treasury & calibration cost", "الخزنة — تكلفة المعايرة": "Treasury — calibration cost", "الرئيسية": "Home", "الرقم التسلسلي / السيريال نمبر": "Serial number", "إن وُجد": "if any", "السادة": "Dear Sirs", "السعر": "Price", "الشهادة وصلت": "Certificate received", "الشهر": "Month", "الشهر الأصلي": "Original month", "الشهر المصدر والهدف متشابهان": "Source and target months are the same", "الشهر المطلوب": "Requested month", "الصافي المستحق": "Net amount due", "العدد": "Count", "القسم": "Section", "الكل": "All", "الكود": "Code", "المبلغ": "Amount", "جنيه": "EGP", "المتصفح منع نافذة الطباعة — اسمح بالنوافذ المنبثقة": "The browser blocked the print window — allow pop-ups", "المتكرر": "Duplicates", "المشاركة غير مدعومة على هذا الجهاز — استخدم تحميل": "Sharing is not supported on this device — use Download", "المهندس أحمد عادل": "Eng. Ahmed Adel", "الموقع": "Location", "النسخة دي منفّذة": "This copy is executed", "النوع": "Type", "بتتخصم من إجمالي كل الشهور، وبتظهر في الملفات المطبوعة": "Deducted from the total of all months and shown in printed files", "بحث": "Search", "بحث باسم الجهاز أو الكود أو الموقع": "Search by device name, code or location", "بدلاً منها": "instead", "بدون سعر": "No price", "بدون نوع": "No type", "بعد الخصم": "After discount", "بيان بتكلفة معايرة الأجهزة التي وصلت شهاداتها (إجمالي": "Statement of calibration cost for devices whose certificates arrived (total", "بيان تكلفة معايرة": "Calibration cost statement", "بيان تكلفة معايرة أجهزة شهر": "Calibration cost statement for devices of month", "بيانات الشركة": "Company details", "بيحذف النسخة دي بس": "deletes this copy only", "بيحذف باقي نسخ الجهاز من الشهور التانية": "deletes the other copies of the device from the other months", "تأكد من الاتصال بالإنترنت": "Check your internet connection", "تأكيد": "Confirm", "تأكيد استبدال كل الأجهزة الحالية بـ": "Confirm replacing all current devices with", "تأكيد الاستبدال": "Confirm replacement", "تأكيد الصلاحية": "Confirm permission", "تأكيد كلمة السر": "Confirm password", "تأكيد مرة أخرى — سيتم حذف كل شيء؟": "Confirm again — everything will be deleted?", "تأكيد وضع": "Confirm marking", "تاريخ التنفيذ": "Execution date", "تاريخ التنفيذ للمحدد": "Execution date for selected", "تبديل المحدد": "Toggle selected", "تبديل وضع المدير": "Toggle manager mode", "تجهيز أنواع الأجهزة": "Set up device types", "تجهيز الأنواع": "Set up types", "تحديث مجموعة أجهزة": "Update a group of devices", "تحديد الكل": "Select all", "تحذير: هذا الإجراء سيحذف كل الأجهزة الحالية ويستبدلها بالملف الجديد. الأرشيف والمعطلات لن يتأثروا": "Warning: this will delete all current devices and replace them with the new file. Archive and faulty devices are not affected", "تحميل": "Download", "تحية طيبة وبعد،،،": "Greetings,", "ترحيل": "Transfer", "ترحيل الأجهزة بين الشهور": "Transfer devices between months", "ترحيل المحدد": "Transfer selected", "تسجيل الخروج": "Log out", "تسجيل الدخول بالبريد مش مفعّل في": "Email sign-in is not enabled in", "تطبيق": "Apply", "تعديل الجهاز": "Edit device", "تعديل النوع": "Edit type", "تعذر تحميل أداة": "Could not load the tool", "تعذّر الاتصال — هتشوف آخر نسخة محفوظة على الجهاز": "Connection failed — you will see the last copy saved on this device", "تعذّر تسجيل الدخول": "Sign-in failed", "تغيير": "Change", "تغيير كلمة سر الإعدادات": "Change settings password", "تغيير كلمة سر الدخول": "Change login password", "تغيير كلمة سر الدخول الرئيسية يحتاج كلمة سر إضافية للتأكيد": "Changing the main login password needs an extra password to confirm", "تلقائي (من اسم الجهاز)": "Automatic (from device name)", "تلقائياً": "automatically", "تم": "Done", "تم إرجاع": "Restored", "تم إضافة الجهاز": "Device added", "تم إضافة الصورة": "Photo added", "تم إضافة سنة": "Year added", "تم إلغاء تسجيل الشهادة": "Certificate registration cancelled", "تم اختيار الشعار وتحديثه في الواجهة": "Logo selected and updated in the interface", "تم استبدال التعليمة بنجاح": "Instruction replaced successfully", "تم استعادة الجهاز": "Device restored", "تم التحديث": "Updated", "تم التنفيذ": "Executed", "تم الحذف": "Deleted", "تم الحفظ": "Saved", "تم الحفظ وتحديث": "Saved and updated", "تم الخروج من وضع المدير": "Left manager mode", "تم تجهيز الأنواع": "Types set up", "تم تحميل الملف": "File downloaded", "تم ترحيل": "Transferred", "تم تسجيل وصول الشهادة": "Certificate arrival recorded", "تم تغيير كلمة السر": "Password changed", "تم تنفيذه": "Executed", "تم حذف أرشيف": "Archive deleted", "تم حذف الجهاز": "Device deleted", "تم حذف السنة من الأرشيف": "Year deleted from archive", "تم حذف الشهر من الأرشيف": "Month deleted from archive", "تم حذف النوع": "Type deleted", "تم حفظ بيانات الشركة": "Company details saved", "تم فتح خيارات المشاركة": "Share options opened", "تم قراءة": "Read", "تم مسح السجل": "History cleared", "تم وضع الجهاز كمعطل": "Device marked as faulty", "تنفيذ أجهزة": "Execute devices", "تنفيذ الشهر كله": "Execute the whole month", "جاري الاتصال": "Connecting", "جاري التحقق": "Verifying", "جاري تجهيز الملف": "Preparing the file", "جميع الحقوق محفوظة": "All rights reserved", "جنب النوع) وكل الأجهزة اللي زيه هتتصنف مرة واحدة": "next to the type) and all similar devices are classified at once", "جهاز": "device", "جهاز آخر": "another device", "جهاز إلى": "devices to", "جهاز بدون سعر ولم يدخل في الإجمالي": "device without a price, not included in the total", "جهاز جديد؟": "new device?", "جهاز كمان": "more devices", "جهاز لشهورهم الأصلية": "devices to their original months", "جهاز مسجّل": "registered devices", "جهاز معطل": "faulty devices", "جهاز من": "devices from", "جهاز نُفِّذ": "devices executed", "جهاز وصلت شهادته بس مالوش سعر، ومش داخل في الإجمالي": "device whose certificate arrived but has no price, not included in the total", "حدث خطأ أثناء إنشاء الملف": "An error occurred while creating the file", "حذف": "Delete", "حذف أرشيف": "Delete archive", "حذف أرشيف سنة": "Delete year archive", "حذف الجهاز": "Delete device", "حذف السنة": "Delete year", "حذف الشهر": "Delete month", "حذف النوع": "Delete type", "حذف جهاز": "Delete device", "حذف جهاز معطل": "Delete faulty device", "حذف كل أرشيف سنة": "Delete the whole archive of year", "حذف كل البيانات والبدء من الأول": "Delete all data and start over", "حذف كل البيانات والبدء من الأول؟": "Delete all data and start over?", "حذف مجموعة أجهزة": "Delete a group of devices", "حذف نهائي؟": "Delete permanently?", "حذف نوع": "Delete type", "حذف هذا الجهاز نهائياً؟": "Delete this device permanently?", "حفظ": "Save", "خارج الخدمة": "Out of service", "خروج": "Exit", "خصم": "Discount", "خطأ غير معروف": "Unknown error", "خطأ في قراءة الملف — تأكد أن التنسيق صحيح": "Error reading the file — make sure the format is correct", "دخول": "Login", "دخول — أدمن": "Login — Admin", "ديسمبر": "December", "رفع تعديلات معلقة": "Upload pending changes", "رفع تعليمة جديدة": "Upload a new instruction", "رقم التسلسل": "Serial number", "سبتمبر": "September", "سجل الطباعة": "Print history", "سجل المطبوعات": "Print history", "سجل تاني": "other records", "سجل تاني (شهور تانية). تطبّق نفس التعديل (الاسم/الكود/الموقع/القسم) عليهم؟": "other records (other months). Apply the same edit (name/code/location/section) to them?", "سعر الوحدة": "Unit price", "سعر معايرة الجهاز الواحد حسب النوع": "Calibration price per device by type", "سعر نوع": "Price of type", "سنة": "Year", "سنة جديدة": "New year", "شركة المعايرة": "Calibration company", "شعار الشركة": "Company logo", "شهادات المعايرة": "Calibration certificates", "شهادة": "Certificate", "شهور": "months", "صور": "Photos", "صورة": "Photo", "صورة الجهاز": "Device photo", "طباعة": "Print", "طباعة الصفحة الحالية": "Print current page", "طلب شهادات": "Certificates request", "طلب شهادات لم تأتِ بعد": "Request outstanding certificates", "طلب عرض سعر": "Quote request", "عدد الأجهزة": "Number of devices", "عرض المدير": "Manager view", "عرض سعر": "Price quote", "عرض سعر معايرة": "Calibration price quote", "عرض فقط": "View only", "عرض كل الأجهزة مرتبة": "Show all devices in order", "عليه، وسعره بيتحط في شهر الجهاز في التعليمة": "on it, and its price is placed in the device's month in the instruction", "غير المنفذ": "Not executed", "غير متصل — يعمل محلياً": "Offline — working locally", "غير مصرح بفتح هذا البرنامج من هذا الموقع": "This program is not allowed to open from this site", "فبراير": "February", "فشل تغيير كلمة السر": "Failed to change the password", "فشل حفظ التغيير على السيرفر": "Failed to save the change on the server", "فقط وحذف": "only and deleting", "في": "in", "في هذا الشهر": "in this month", "فيهم": "of which", "قادم": "Upcoming", "قبل الخصم": "before discount", "قسم جديد": "New section", "كشف المتكرر": "Duplicate finder", "كل الأجهزة في شهورها الأصلية بالفعل": "All devices are already in their original months", "كل الأقسام": "All sections", "كل الحالات": "All statuses", "كل الشهور": "All months", "كل شهادات الأجهزة المنفذة وصلت": "All certificates of executed devices have arrived", "كلمات من اسم الجهاز بتحدد النوع ده (مفصولة بفاصلة)": "Words from the device name that identify this type (comma-separated)", "كلمة السر الجديدة": "New password", "كلمة السر غلط": "Wrong password", "كلمة السر غلط — أو أول دخول على الجهاز ده لازم يكون بالإنترنت": "Wrong password — or the first login on this device must be online", "كلمة السر قصيرة جداً (3 أحرف على الأقل)": "Password too short (at least 3 characters)", "كلمة السر لازم تكون 6 خانات أو أكتر": "Password must be at least 6 characters", "كلمة سر الأدمن": "Admin password", "كلمة سر الأدمن الرئيسية": "Main admin password", "كلمة سر الأدمن لازم تكون 6 خانات أو أكتر": "Admin password must be at least 6 characters", "كلمة سر الإعدادات": "Settings password", "كلمة سر الدخول الرئيسية": "Main login password", "كلمة سر الدخول للإعدادات": "Settings login password", "كلمة سر المدير": "Manager password", "كلمتا السر غير متطابقتين": "Passwords do not match", "كمعطل؟": "as faulty?", "لا توجد أجهزة تم تنفيذ معايرتها بعد": "No devices have been calibrated yet", "لا توجد أجهزة غير منفذة في هذا الشهر": "No unexecuted devices in this month", "لا توجد أجهزة في": "No devices in", "لا توجد أجهزة مطابقة للفلتر": "No devices match the filter", "لا توجد أجهزة معطلة": "No faulty devices", "لا توجد شهادات مسجلة لهذا الشهر": "No certificates recorded for this month", "لا توجد نتائج": "No results", "لا يوجد أرشيف بعد": "No archive yet", "لا يوجد سجل مطبوعات بعد": "No print history yet", "لا يوجد شيء لطلب شهادته": "Nothing to request a certificate for", "لازم تكون متصل بالإنترنت وداخل كأدمن": "You must be online and signed in as admin", "لازم تكون متصل بالإنترنت وداخل كأدمن عشان التغيير ده يوصل للكل": "You must be online and signed in as admin for this change to reach everyone", "لسه أنواع الأجهزة مش متجهزة": "Device types are not set up yet", "للتعديل: اخرج وادخل بكلمة السر": "To edit: exit and log in with the password", "للتعليمة؟": "to the instruction?", "لم تحدد أي جهاز": "No device selected", "لم يتم": "Not yet", "لم يتم العثور على بيانات صحيحة في الملف": "No valid data found in the file", "لم يتم بعد": "Not yet", "لهذا الشهر": "for this month", "مارس": "March", "مايو": "May", "متأخر": "Late", "متبقي": "Remaining", "متصل ومتزامن": "Online & synced", "مثال": "Example", "مثال: أحمد عادل": "Example: Ahmed Adel", "مثال: شركة التقنية للمعايرة": "Example: Technology Calibration Co.", "محاولات غلط كتير — استنى شوية وجرب تاني": "Too many wrong attempts — wait a bit and try again", "مسؤول المعايرة": "Calibration officer", "مستحق": "Due", "مستحق الشهر": "Due this month", "مسح البيانات الحالية واستبدالها بملف جديد": "Clear current data and replace it with a new file", "مسح السجل": "Clear history", "مسح سجل الطباعة": "Clear print history", "مسح كل سجل المطبوعات؟": "Clear the whole print history?", "مشاركة": "Share", "معاينة": "Preview", "معطل": "Faulty", "معطلة": "Faulty", "مفيش أجهزة مكررة في أكتر من شهر": "No devices repeated in more than one month", "مفيش حاجة هتتحذف، والأسماء والأكواد والصور زي ما هي": "Nothing will be deleted; names, codes and photos stay as they are", "مكتمل": "Completed", "ملاحظات": "Notes", "ملحوظة": "Note", "ملخص السنة": "Year summary", "ملخص بتكلفة معايرة الأجهزة التي وصلت شهاداتها خلال العام (إجمالي": "Summary of calibration cost for devices whose certificates arrived during the year (total", "ملخص تكلفة المعايرة": "Calibration cost summary", "ملخص تكلفة المعايرة لسنة": "Calibration cost summary for year", "ملخص حسب النوع": "Summary by type", "من": "from", "من شهر": "From month", "موجود في": "exists in", "نرجو من سيادتكم إرسال باقي الشهادات الخاصة بالأجهزة التالية والتي تم تنفيذ معايرتها ولم تصل شهاداتها حتى الآن (إجمالي": "Kindly send the remaining certificates for the following devices, which were calibrated but whose certificates have not arrived yet (total", "نرجو من سيادتكم إرسال عرض سعر لمعايرة أجهزة شهر": "Kindly send a price quote for the calibration of the devices of month", "نسبة الخصم على إجمالي المبلغ المستحق": "Discount percentage on the total amount due", "نسخة": "Copy", "نسخة من": "Copy of", "نسخة من كل عرض سعر أو طلب شهادات أو تعليمة تم طباعتها أو تحميلها أو مشاركتها": "A copy of every price quote, certificate request or instruction that was printed, downloaded or shared", "نسخة منفّذة (تاريخ تنفيذ) هتتحذف": "executed copy (with execution date) will be deleted", "نظام إدارة المعايرة": "Calibration Management System", "نكمّل؟": "Continue?", "نهائياً؟": "permanently?", "نوع": "type", "نوع الجهاز (لحساب سعر المعايرة)": "Device type (to calculate calibration price)", "نوع جديد": "New type", "نوفمبر": "November", "هذا الإجراء لا يمكن التراجع عنه": "This action cannot be undone", "هذا الحقل مخصص للربط بقاعدة بيانات مشتركة مستقبلاً — اتركه فارغاً إذا كنت تستخدم التخزين المحلي فقط": "This field is reserved for connecting to a shared database in the future — leave it empty if you only use local storage", "هذه الأجهزة تم إزالتها من التعليمة الرئيسية": "These devices were removed from the main instruction", "هيتم إرجاع": "Will be restored:", "و": "and", "وتفضلوا بقبول فائق التقدير والاحترام،،،": "Yours faithfully,", "وضع العرض للمدير — قراءة فقط": "Manager view — read only", "وضع العرض للمدير — للقراءة فقط": "Manager view — read only", "وضع المدير — قراءة فقط": "Manager mode — read only", "يجب أن يحتوي الملف على 5 أعمدة بالترتيب: القسم — الجهاز — الموقع — الشهر (رقم 1-12) — الكود": "The file must contain 5 columns in this order: Section — Device — Location — Month (number 1-12) — Code", "يحتاج متابعة": "Needs follow-up", "يحتفظ النظام بسنة واحدة سابقة فقط": "The system keeps only one previous year", "يلغي كل الترحيلات ويرجّع كل جهاز لشهره الأصلي (من غير حذف أي بيانات)": "Cancels all transfers and puts every device back in its original month (nothing is deleted)", "يناير": "January", "يوليو": "July", "يونيو": "June", "إجمالي الأجهزة المنفذة": "Executed devices total", "الأجهزة": "Devices", "الأجهزة المنفذة": "Executed devices", "المعطلة": "Faulty", "هذا الجهاز": "this device", "تنفيذ": "Execute", "تعديل": "Edit", "إضافة نوع": "Add type", "الأنواع": "Types", "ضيف": "Add", "اخرج": "Exit", "سجل": "Record", "مصدر": "Source", "هدف": "Target", "عرض الكل": "Show all", "البحث واللغات": "Search & languages", "اختر ملف Excel أو CSV أو Word": "Choose an Excel, CSV or Word file", "رفع Word": "Word upload", "منفذ": "executed", "تم قراءة": "Read", "بإجمالي": "totaling", "قبل الخصم —": "before discount —", "Word ونائب رئيس القسم": "Word & deputy head", "ألقاب التوقيع": "Signature titles", "نائب مدير تأكيد الجودة": "Deputy Quality Assurance Manager", "نائب رئيس قسم الجودة": "Deputy Head of Quality Department", "التوقيع الأيسر": "Left signature", "التوقيع الأيمن": "Right signature", "اللقب والاسم": "title and name", "اللقب": "Title", "اسم نائب رئيس قسم الجودة": "Deputy Head of Quality Department name", "الجودة": "Quality", "اللغة": "Language", "عرض أول": "Showing first"};
+  const EN = {"اضغط على الأيقونة اللي تعجبك — كلها بنفس الشكل واللون.": "Tap the icon you want. They all share one shape and one colour.", "نوع الجهاز": "Device type", "تلقائي من الاسم": "Automatic from the name", "اختار الأيقونة اللي الجهاز يخش تحتها. اختيارك هو اللي بيمشي، مش الاسم.": "Pick the icon this device belongs under. Your choice wins, not the name.", "＋ جهاز جديد تحت": "＋ New device under", "السنة": "Year", "الجهاز هيدخل التعليمة زي أي جهاز تاني، ومش محتاج ترفع ملف.": "The device joins the instruction like any other; no upload needed.", "إضافة جهاز تحت الأيقونة": "Add a device under this icon", "بدون أيقونة": "no icon", "الطباعة غير متاحة": "printing is not available", "مشاهدة بس: كل الصفحات ما عدا": "view only: every screen except", "بالأيقونات": "with icons", "كل الصفحات ما عدا": "every screen except", "من غير أيقونة": "with no icon", "الخزنة — أيقونة لكل نوع جهاز، وجنبها سعر المعايرة": "Vault — one icon per device type, with its calibration price", "🔄 إعادة بناء الخزنة": "🔄 Rebuild the vault", "＋ أيقونة": "＋ Icon", "أيقونة": "Icon", "🙈 أيقونات محذوفة من الخزنة": "🙈 Icons deleted from the vault", "الأيقونات دي انت حذفتها. الأجهزة نفسها لسه في التعليمة وسجلات المعايرة زي ما هي. لو رجّعت الأيقونة هترجع من غير سعر.": "You deleted these icons. The devices themselves are still in the instruction and the calibration records are unchanged. Restoring an icon brings it back without a price.", "⚠️ جهاز من غير أيقونة": "⚠️ device with no icon", "الأجهزة": "Devices", "لسه مفيش أيقونات في الخزنة": "No icons in the vault yet", "إعادة بناء الخزنة من الأجهزة": "Rebuild the vault from the devices", "↩️ استرجاع بنود الخزنة القديمة": "↩️ Restore the old vault lines", "من غير نوع": "with no type", "سعر قديم محفوظ": "an old saved price", "أسعار قديمة مختلفة على نفس النوع": "different old prices on the same type", "سعر معايرة النوع — بند واحد لكل نوع جهاز": "Price per type — one line per device family", "🧩 أنواع الأجهزة": "🧩 Device types", "🙈 أنواع محذوفة من الخزنة": "🙈 Types deleted from the vault", "الأنواع دي انت حذفتها من الخزنة. الأجهزة نفسها لسه في التعليمة وسجلات المعايرة زي ما هي. لو رجّعت النوع هيرجع من غير سعر.": "You deleted these types from the vault. The devices themselves are still in the instruction and the calibration records are unchanged. Restoring a type brings it back without a price.", "أسعار قديمة مختلفة على نفس النوع": "different old prices on the same type", "🗂 بنود قديمة (مخفية)": "🗂 Old lines (hidden)", "البنود دي كانت لكل موديل على حدة أو بنوع قديم، ومش بتظهر كسطر في الخزنة. أسعارها محفوظة زي ما هي.": "These lines were per model or an old type and are not shown as vault lines. Their prices are kept as they are.", "كل الأنواع": "All types", "النوع": "Type", "بدون نوع": "no type", "لسه مفيش أنواع بأسعار": "No types with prices yet", "تجهيز أنواع الأجهزة من التعليمة": "Set up device types from the instruction", "↩️ رجوع": "↩️ Restore", "رجوع الكل": "Restore all", "🙈 بنود محذوفة من الخزنة": "🙈 Lines deleted from the vault", "البنود دي انت حذفتها من الخزنة. الجهاز نفسه لسه في التعليمة وسجلات المعايرة زي ما هي. لو رجّعت البند هيرجع من غير سعر.": "You deleted these lines from the vault. The device itself is still in the instruction and the calibration records are unchanged. Restoring a line brings it back without a price.", "🗑 اتحذف من الخزنة — تقدر ترجعه من \"بنود محذوفة\"": "🗑 Deleted from the vault — you can restore it from \"deleted lines\"", "سعر قديم محفوظ على بند مخفي": "an old price kept on a hidden line", "تعديل البند": "Edit line", "بند جديد": "New line", "اسم البند": "Line name", "🗑 تم حذف البند من الخزنة": "🗑 The line was deleted from the vault", "حذف البند من الخزنة": "Delete the line from the vault", "🗂 بنود قديمة بنفس أسماء الأجهزة (مخفية)": "🗂 Old lines with the same device names (hidden)", "البنود دي اسمها بيدل على نفس الجهاز اللي فوق، فمش بتظهر كسطر تاني. أسعارها محفوظة زي ما هي.": "These lines name the same device as the line above, so they are not shown as a second line. Their prices are kept as they are.", "سعر قديم مختلف": "an old price differs", "سعر محفوظ": "saved price", "📂 فتح السنة": "📂 Open year", "عرض وطباعة فقط": "view and print only", "دي سنة مؤرشفة. بتفتحها تشوفها وتطبعها، ومفيش تعديل ولا حذف من هنا. السنة الشغّالة عندك لسه": "This is an archived year. You can open it, look and print; there is no editing or deleting here. Your working year is still", "رجوع للسنة الحالية": "Back to the current year", "عرض فقط، مفيش تعديل": "view only, no editing", "تجهيز بنود الأجهزة من التعليمة": "Set up device lines from the instruction", "لسه مفيش بنود أسعار": "No price lines yet", "سعر معايرة الجهاز الواحد — بند لكل اسم جهاز": "Price per device — one line per device name", "📥 استيراد أسعار الأجهزة من ملف": "📥 Import device prices from a file", "ملف Excel أو CSV أو Word (.docx). في الوورد هقرأ أول جدول في الملف.": "Excel, CSV or Word (.docx) file. For Word the first table in the file is read.", "أول صف عناوين، وبعده عمودين: اسم الجهاز، وسعر معايرة الجهاز الواحد بالجنيه.": "First row is the header, then two columns: device name, and the calibration price per device in EGP.", "الأسماء بتتقارن بأسماء الأجهزة اللي في الخزنة. الاسم اللي مش موجود في الخزنة مش هيتضاف ومش هيتخمن — هيظهرلك هنا تراجعه.": "Names are matched against the device names in the vault. A name that is not in the vault is neither added nor guessed — it shows here for you to check.", "الاسم في الملف": "Name in file", "مش موجود في الخزنة": "Not in the vault", "اسم مش موجود في الخزنة (مش هيتضاف)": "name(s) not in the vault (will not be added)", "الأسماء اللي مش موجودة في الخزنة مش هتتضاف ولا هتتخمن — راجعها": "Names that are not in the vault are neither added nor guessed — check them", "🔤 أسماء الأجهزة": "🔤 Device names", "بند لكل اسم جهاز": "One line per device name", "هيتم عمل بند لكل اسم جهاز لوحده من التعليمة، وهنشيل الأنواع القديمة اللي كانت بتجمع الأجهزة (زي Incubator / Oven / Fridge / Water Bath) بأسعارها. أي سعر كنت حاطه على الأنواع دي هيتشال، وأي سعر على بند باسم جهاز هيفضل زي ما هو. نكمّل؟": "This creates one line per device name from the instruction and removes the old grouped types (like Incubator / Oven / Fridge / Water Bath) with their prices. Any price on a device-name line stays. Continue?", "بند لكل اسم جهاز — من التعليمة": "One line per device name — from the instruction", "كل الأجهزة": "All devices", "الجهاز (بالاسم)": "Device (by name)", "🖨️ طباعة المتشابهات": "🖨️ Print duplicates", "⬇️ PDF المتشابهات": "⬇️ PDF duplicates", "الأجهزة المتكررة في أكتر من شهر": "Devices repeated in more than one month", "🖨️ طباعة الشهر": "🖨️ Print month", "⬇️ PDF الشهر": "⬇️ PDF month", "🖨️ طباعة السنة": "🖨️ Print year", "أرشيف سنة": "Archive of year", "الشهر": "Month", "تاريخ التنفيذ": "Execution date", "🧩 تحديث الأنواع": "🧩 Update types", "هيضيف الأنواع الافتراضية الناقصة (Incubator، Oven، Fridge، Water Bath، Air Flow، Air Sampler، Volumeter) من غير ما يمسح أنواعك أو أسعارك. الأجهزة اللي اسمها بيطابق نوع جديد هتتنقل عليه. نكمّل؟": "This adds the missing default types (Incubator, Oven, Fridge, Water Bath, Air Flow, Air Sampler, Volumeter) without deleting your types or prices. Devices whose name matches a new type move to it. Continue?", "✅ تم تحديث الأنواع": "✅ Types updated", "مقفول — الدخول بكلمة سر": "Off — login with the password", "فتح بدون باسورد": "Open without a password", "شغّال — البرنامج بيفتح على طول": "On — the app opens straight in", "مقفول — الدخول بكلمة السر": "Off — login with the password", "⚠️ لو شغّلته، أي حد معاه اللينك يقدر يعدّل ويمسح من غير كلمة سر.": "⚠️ If this is on, anyone with the link can edit and delete without a password.", "🔓 البرنامج هيفتح من غير كلمة سر": "🔓 The app will open without a password", "🔒 رجعت كلمة السر": "🔒 The password is back", "فتح البرنامج بدون كلمة سر؟ أي حد معاه اللينك هيعرف يعدّل ويمسح.": "Open the app without a password? Anyone with the link will be able to edit and delete.", "جاري المزامنة": "Syncing", "عمليات في الانتظار": "operations waiting", "الشهر كله منفذ": "The whole month is executed", "في الوورد هقرأ أول جدول في الملف.": "In Word the first table in the file is read.", "الفرز": "sorting", "في كل الملفات": "in all files", "لسه متنفذش": "not executed yet", "تاريخ الخطاب": "Letter date", "تاريخ التعليمة": "Instruction date", "تاريخ": "Date", "استيراد الأسعار": "Import prices", "استيراد أسعار الأنواع من ملف": "Import type prices from a file", "ملف": "file", "أول صف عناوين، وبعده عمودين:": "First row is the header, then two columns:", "اسم النوع": "Type name", "سعر معايرة الجهاز الواحد بالجنيه": "Calibration price per device in EGP", "اسم النوع لازم يكون زي اللي في القايمة (أو جزء منه)، وهتشوف المطابقة قبل التطبيق.": "The type name must match the list (or part of it); the match is shown before applying.", "صف": "row", "جاهز للتطبيق": "ready to apply", "النوع في الملف": "Type in file", "سعر غير صالح": "Invalid price", "النوع غير موجود": "Type not found", "مطابق: ": "Match: ", "تطبيق": "Apply", "سعر": "Price", "رقم الشهادة": "Certificate number", "رقم الشهادة (إن وُجد)": "Certificate number (if any)", "معمل المعايرة": "Calibration lab", "شركة / معمل المعايرة": "Company / calibration lab", "كارت تاريخ الجهاز": "Device history card", "السنة": "Year", "شهر المعايرة": "Calibration month", "تصدير PDF": "Export PDF", "تصدير": "Export", "صور الشهادة": "Certificate photos", "الشهادة": "certificate", "سجل الجهاز": "Device history", "اتركه فارغاً إذا لسه مجاتش": "Leave empty if it has not arrived yet", "كل الأرشيف محفوظ — الحذف يدوي بتأكيد": "All archive years are kept — deletion is manual and confirmed", "؟ الأجهزة اللي فيه هتبقى من غير نوع لحد ما تختارلها نوع تاني": "? Its devices will have no type until you pick another type for them", "؟ سيتم ترحيل بيانات": "? Data will be migrated", "أبريل": "April", "أبقيه هنا": "Keep here", "أجهزة من غير نوع": "Devices without a type", "أدخل كلمة السر": "Enter password", "أدخل كلمة السر الجديدة": "Enter the new password", "أدمن": "Admin", "أرشيف": "Archive", "أرشيف سنة": "Archive of year", "أعد الكتابة": "Re-type", "أغسطس": "August", "أكتوبر": "October", "أو": "or", "أي جهاز اسمه فيه واحدة من الكلمات دي بيدخل النوع ده (بالإنجليزي)، زي": "Any device whose name contains one of these words is assigned to this type (in English), e.g.", "أي ملاحظات": "Any notes", "إجمالي": "Total", "إجمالي الأجهزة": "Total devices", "إجمالي السنة": "Year total", "إجمالي الشهر": "Month total", "إرجاع الأجهزة لشهورها الأصلية": "Restore devices to their original months", "إرسال عرض سعر معايرة": "Send a calibration price quote", "إضافة": "Add", "إضافة جهاز": "Add device", "إضافة جهاز جديد": "Add new device", "إضافة سنة": "Add year", "إضافة سنة جديدة": "Add new year", "إعادة تهيئة البيانات": "Reset data", "إعدادات": "Settings", "إغلاق": "Close", "إلغاء": "Cancel", "إلغاء التحديد": "Deselect", "إلغاء الكل": "Deselect all", "إلى": "to", "إلى الأرشيف": "To archive", "إلى شهر": "To month", "اتحذف": "Deleted", "اتركه فارغاً إذا غير موجود": "Leave empty if not available", "اختار نوع لكل جهاز، أو ضيف كلمة من اسمه في نوع موجود (من": "Pick a type for each device, or add a word from its name to an existing type (from", "اختر": "Select", "اختر النوع": "Select type", "اختر ملف": "Choose file", "اختر ملف أولاً": "Choose a file first", "اختيار صورة": "Choose photo", "اختياري": "optional", "استبدال كل الأجهزة": "Replace all devices", "استعادة": "Restore", "اسم الجهاز": "Device name", "اسم الشركة": "Company name", "اسم القسم الجديد": "New section name", "اسم النوع": "Type name", "اسم شركة المعايرة": "Calibration company name", "اسم مسؤول المعايرة": "Calibration officer name", "اضغط على الإطار لإضافة صورة — يمكن إضافة حتى 4 صور": "Tap the frame to add a photo — up to 4 photos", "اعرض كل الأجهزة المتشابهة واختار الشهر اللي تفضل فيه": "Show all similar devices and choose the month to keep them in", "اعمل معاينة أولاً": "Preview first", "اكتب اسم النوع": "Enter the type name", "الأجهزة المتكررة في أكتر من شهر": "Devices repeated in more than one month", "الأجهزة المعطلة": "Faulty devices", "الأجهزة غير المنفذة في": "Devices not executed in", "الأدمن هيجهزها": "The admin will set them up", "الأرشيف": "Archive", "الأشهر": "Months", "الإبقاء على": "Keeping", "الإجمالي": "Total", "الإجمالي قبل الخصم": "Total before discount", "الإصدار": "Version", "الإعدادات": "Settings", "الاتصال بقاعدة البيانات": "Database connection", "الاسم والقسم مطلوبان": "Name and section are required", "الانتقال لسنة": "Go to year", "التاريخ": "Date", "التعليمة": "Instruction", "التعليمة الكاملة": "Full instruction", "التعليمة — خطة المعايرة": "Instruction — calibration plan", "التقدم حسب القسم": "Progress by section", "التنفيذ": "Execution", "الجدول": "Schedule", "الجهاز": "Device", "الجهاز بيتحسب لما تدوس زرار": "The device is counted when you press", "الجهاز ده موجود في": "This device exists in", "الحالة": "Status", "الخزنة": "Treasury", "الخزنة وتكلفة المعايرة": "Treasury & calibration cost", "الخزنة — تكلفة المعايرة": "Treasury — calibration cost", "الرئيسية": "Home", "الرقم التسلسلي / السيريال نمبر": "Serial number", "إن وُجد": "if any", "السادة": "Dear Sirs", "السعر": "Price", "الشهادة وصلت": "Certificate received", "الشهر": "Month", "الشهر الأصلي": "Original month", "الشهر المصدر والهدف متشابهان": "Source and target months are the same", "الشهر المطلوب": "Requested month", "الصافي المستحق": "Net amount due", "العدد": "Count", "القسم": "Section", "الكل": "All", "الكود": "Code", "المبلغ": "Amount", "جنيه": "EGP", "المتصفح منع نافذة الطباعة — اسمح بالنوافذ المنبثقة": "The browser blocked the print window — allow pop-ups", "المتكرر": "Duplicates", "المشاركة غير مدعومة على هذا الجهاز — استخدم تحميل": "Sharing is not supported on this device — use Download", "المهندس أحمد عادل": "Eng. Ahmed Adel", "الموقع": "Location", "النسخة دي منفّذة": "This copy is executed", "النوع": "Type", "بتتخصم من إجمالي كل الشهور، وبتظهر في الملفات المطبوعة": "Deducted from the total of all months and shown in printed files", "بحث": "Search", "بحث باسم الجهاز أو الكود أو الموقع": "Search by device name, code or location", "بدلاً منها": "instead", "بدون سعر": "No price", "بدون نوع": "No type", "بعد الخصم": "After discount", "بيان بتكلفة معايرة الأجهزة التي وصلت شهاداتها (إجمالي": "Statement of calibration cost for devices whose certificates arrived (total", "بيان تكلفة معايرة": "Calibration cost statement", "بيان تكلفة معايرة أجهزة شهر": "Calibration cost statement for devices of month", "بيانات الشركة": "Company details", "بيحذف النسخة دي بس": "deletes this copy only", "بيحذف باقي نسخ الجهاز من الشهور التانية": "deletes the other copies of the device from the other months", "تأكد من الاتصال بالإنترنت": "Check your internet connection", "تأكيد": "Confirm", "تأكيد استبدال كل الأجهزة الحالية بـ": "Confirm replacing all current devices with", "تأكيد الاستبدال": "Confirm replacement", "تأكيد الصلاحية": "Confirm permission", "تأكيد كلمة السر": "Confirm password", "تأكيد مرة أخرى — سيتم حذف كل شيء؟": "Confirm again — everything will be deleted?", "تأكيد وضع": "Confirm marking", "تاريخ التنفيذ": "Execution date", "تاريخ التنفيذ للمحدد": "Execution date for selected", "تبديل المحدد": "Toggle selected", "تبديل وضع المدير": "Toggle manager mode", "تجهيز أنواع الأجهزة": "Set up device types", "تجهيز الأنواع": "Set up types", "تحديث مجموعة أجهزة": "Update a group of devices", "تحديد الكل": "Select all", "تحذير: هذا الإجراء سيحذف كل الأجهزة الحالية ويستبدلها بالملف الجديد. الأرشيف والمعطلات لن يتأثروا": "Warning: this will delete all current devices and replace them with the new file. Archive and faulty devices are not affected", "تحميل": "Download", "تحية طيبة وبعد،،،": "Greetings,", "ترحيل": "Transfer", "ترحيل الأجهزة بين الشهور": "Transfer devices between months", "ترحيل المحدد": "Transfer selected", "تسجيل الخروج": "Log out", "تسجيل الدخول بالبريد مش مفعّل في": "Email sign-in is not enabled in", "تطبيق": "Apply", "تعديل الجهاز": "Edit device", "تعديل النوع": "Edit type", "تعذر تحميل أداة": "Could not load the tool", "تعذّر الاتصال — هتشوف آخر نسخة محفوظة على الجهاز": "Connection failed — you will see the last copy saved on this device", "تعذّر تسجيل الدخول": "Sign-in failed", "تغيير": "Change", "تغيير كلمة سر الإعدادات": "Change settings password", "تغيير كلمة سر الدخول": "Change login password", "تغيير كلمة سر الدخول الرئيسية يحتاج كلمة سر إضافية للتأكيد": "Changing the main login password needs an extra password to confirm", "تلقائي (من اسم الجهاز)": "Automatic (from device name)", "تلقائياً": "automatically", "تم": "Done", "تم إرجاع": "Restored", "تم إضافة الجهاز": "Device added", "تم إضافة الصورة": "Photo added", "تم إضافة سنة": "Year added", "تم إلغاء تسجيل الشهادة": "Certificate registration cancelled", "تم اختيار الشعار وتحديثه في الواجهة": "Logo selected and updated in the interface", "تم استبدال التعليمة بنجاح": "Instruction replaced successfully", "تم استعادة الجهاز": "Device restored", "تم التحديث": "Updated", "تم التنفيذ": "Executed", "تم الحذف": "Deleted", "تم الحفظ": "Saved", "تم الحفظ وتحديث": "Saved and updated", "تم الخروج من وضع المدير": "Left manager mode", "تم تجهيز الأنواع": "Types set up", "تم تحميل الملف": "File downloaded", "تم ترحيل": "Transferred", "تم تسجيل وصول الشهادة": "Certificate arrival recorded", "تم تغيير كلمة السر": "Password changed", "تم تنفيذه": "Executed", "تم حذف أرشيف": "Archive deleted", "تم حذف الجهاز": "Device deleted", "تم حذف السنة من الأرشيف": "Year deleted from archive", "تم حذف الشهر من الأرشيف": "Month deleted from archive", "تم حذف النوع": "Type deleted", "تم حفظ بيانات الشركة": "Company details saved", "تم فتح خيارات المشاركة": "Share options opened", "تم قراءة": "Read", "تم مسح السجل": "History cleared", "تم وضع الجهاز كمعطل": "Device marked as faulty", "تنفيذ أجهزة": "Execute devices", "تنفيذ الشهر كله": "Execute the whole month", "جاري الاتصال": "Connecting", "جاري التحقق": "Verifying", "جاري تجهيز الملف": "Preparing the file", "جميع الحقوق محفوظة": "All rights reserved", "جنب النوع) وكل الأجهزة اللي زيه هتتصنف مرة واحدة": "next to the type) and all similar devices are classified at once", "جهاز": "device", "جهاز آخر": "another device", "جهاز إلى": "devices to", "جهاز بدون سعر ولم يدخل في الإجمالي": "device without a price, not included in the total", "جهاز جديد؟": "new device?", "جهاز كمان": "more devices", "جهاز لشهورهم الأصلية": "devices to their original months", "جهاز مسجّل": "registered devices", "جهاز معطل": "faulty devices", "جهاز من": "devices from", "جهاز نُفِّذ": "devices executed", "جهاز وصلت شهادته بس مالوش سعر، ومش داخل في الإجمالي": "device whose certificate arrived but has no price, not included in the total", "حدث خطأ أثناء إنشاء الملف": "An error occurred while creating the file", "حذف": "Delete", "حذف أرشيف": "Delete archive", "حذف أرشيف سنة": "Delete year archive", "حذف الجهاز": "Delete device", "حذف السنة": "Delete year", "حذف الشهر": "Delete month", "حذف النوع": "Delete type", "حذف جهاز": "Delete device", "حذف جهاز معطل": "Delete faulty device", "حذف كل أرشيف سنة": "Delete the whole archive of year", "حذف كل البيانات والبدء من الأول": "Delete all data and start over", "حذف كل البيانات والبدء من الأول؟": "Delete all data and start over?", "حذف مجموعة أجهزة": "Delete a group of devices", "حذف نهائي؟": "Delete permanently?", "حذف نوع": "Delete type", "حذف هذا الجهاز نهائياً؟": "Delete this device permanently?", "حفظ": "Save", "خارج الخدمة": "Out of service", "خروج": "Exit", "خصم": "Discount", "خطأ غير معروف": "Unknown error", "خطأ في قراءة الملف — تأكد أن التنسيق صحيح": "Error reading the file — make sure the format is correct", "دخول": "Login", "دخول — أدمن": "Login — Admin", "ديسمبر": "December", "رفع تعديلات معلقة": "Upload pending changes", "رفع تعليمة جديدة": "Upload a new instruction", "رقم التسلسل": "Serial number", "سبتمبر": "September", "سجل الطباعة": "Print history", "سجل المطبوعات": "Print history", "سجل تاني": "other records", "سجل تاني (شهور تانية). تطبّق نفس التعديل (الاسم/الكود/الموقع/القسم) عليهم؟": "other records (other months). Apply the same edit (name/code/location/section) to them?", "سعر الوحدة": "Unit price", "سعر معايرة الجهاز الواحد حسب النوع": "Calibration price per device by type", "سعر نوع": "Price of type", "سنة": "Year", "سنة جديدة": "New year", "شركة المعايرة": "Calibration company", "شعار الشركة": "Company logo", "شهادات المعايرة": "Calibration certificates", "شهادة": "Certificate", "شهور": "months", "صور": "Photos", "صورة": "Photo", "صورة الجهاز": "Device photo", "طباعة": "Print", "طباعة الصفحة الحالية": "Print current page", "طلب شهادات": "Certificates request", "طلب شهادات لم تأتِ بعد": "Request outstanding certificates", "طلب عرض سعر": "Quote request", "عدد الأجهزة": "Number of devices", "عرض المدير": "Manager view", "عرض سعر": "Price quote", "عرض سعر معايرة": "Calibration price quote", "عرض فقط": "View only", "عرض كل الأجهزة مرتبة": "Show all devices in order", "عليه، وسعره بيتحط في شهر الجهاز في التعليمة": "on it, and its price is placed in the device's month in the instruction", "غير المنفذ": "Not executed", "غير متصل — يعمل محلياً": "Offline — working locally", "غير مصرح بفتح هذا البرنامج من هذا الموقع": "This program is not allowed to open from this site", "فبراير": "February", "فشل تغيير كلمة السر": "Failed to change the password", "فشل حفظ التغيير على السيرفر": "Failed to save the change on the server", "فقط وحذف": "only and deleting", "في": "in", "في هذا الشهر": "in this month", "فيهم": "of which", "قادم": "Upcoming", "قبل الخصم": "before discount", "قسم جديد": "New section", "كشف المتكرر": "Duplicate finder", "كل الأجهزة في شهورها الأصلية بالفعل": "All devices are already in their original months", "كل الأقسام": "All sections", "كل الحالات": "All statuses", "كل الشهور": "All months", "كل شهادات الأجهزة المنفذة وصلت": "All certificates of executed devices have arrived", "كلمات من اسم الجهاز بتحدد النوع ده (مفصولة بفاصلة)": "Words from the device name that identify this type (comma-separated)", "كلمة السر الجديدة": "New password", "كلمة السر غلط": "Wrong password", "كلمة السر غلط — أو أول دخول على الجهاز ده لازم يكون بالإنترنت": "Wrong password — or the first login on this device must be online", "كلمة السر قصيرة جداً (3 أحرف على الأقل)": "Password too short (at least 3 characters)", "كلمة السر لازم تكون 6 خانات أو أكتر": "Password must be at least 6 characters", "كلمة سر الأدمن": "Admin password", "كلمة سر الأدمن الرئيسية": "Main admin password", "كلمة سر الأدمن لازم تكون 6 خانات أو أكتر": "Admin password must be at least 6 characters", "كلمة سر الإعدادات": "Settings password", "كلمة سر الدخول الرئيسية": "Main login password", "كلمة سر الدخول للإعدادات": "Settings login password", "كلمة سر المدير": "Manager password", "كلمتا السر غير متطابقتين": "Passwords do not match", "كمعطل؟": "as faulty?", "لا توجد أجهزة تم تنفيذ معايرتها بعد": "No devices have been calibrated yet", "لا توجد أجهزة غير منفذة في هذا الشهر": "No unexecuted devices in this month", "لا توجد أجهزة في": "No devices in", "لا توجد أجهزة مطابقة للفلتر": "No devices match the filter", "لا توجد أجهزة معطلة": "No faulty devices", "لا توجد شهادات مسجلة لهذا الشهر": "No certificates recorded for this month", "لا توجد نتائج": "No results", "لا يوجد أرشيف بعد": "No archive yet", "لا يوجد سجل مطبوعات بعد": "No print history yet", "لا يوجد شيء لطلب شهادته": "Nothing to request a certificate for", "لازم تكون متصل بالإنترنت وداخل كأدمن": "You must be online and signed in as admin", "لازم تكون متصل بالإنترنت وداخل كأدمن عشان التغيير ده يوصل للكل": "You must be online and signed in as admin for this change to reach everyone", "لسه أنواع الأجهزة مش متجهزة": "Device types are not set up yet", "للتعديل: اخرج وادخل بكلمة السر": "To edit: exit and log in with the password", "للتعليمة؟": "to the instruction?", "لم تحدد أي جهاز": "No device selected", "لم يتم": "Not yet", "لم يتم العثور على بيانات صحيحة في الملف": "No valid data found in the file", "لم يتم بعد": "Not yet", "لهذا الشهر": "for this month", "مارس": "March", "مايو": "May", "متأخر": "Late", "متبقي": "Remaining", "متصل ومتزامن": "Online & synced", "مثال": "Example", "مثال: أحمد عادل": "Example: Ahmed Adel", "مثال: شركة التقنية للمعايرة": "Example: Technology Calibration Co.", "محاولات غلط كتير — استنى شوية وجرب تاني": "Too many wrong attempts — wait a bit and try again", "مسؤول المعايرة": "Calibration officer", "مستحق": "Due", "مستحق الشهر": "Due this month", "مسح البيانات الحالية واستبدالها بملف جديد": "Clear current data and replace it with a new file", "مسح السجل": "Clear history", "مسح سجل الطباعة": "Clear print history", "مسح كل سجل المطبوعات؟": "Clear the whole print history?", "مشاركة": "Share", "معاينة": "Preview", "معطل": "Faulty", "معطلة": "Faulty", "مفيش أجهزة مكررة في أكتر من شهر": "No devices repeated in more than one month", "مفيش حاجة هتتحذف، والأسماء والأكواد والصور زي ما هي": "Nothing will be deleted; names, codes and photos stay as they are", "مكتمل": "Completed", "ملاحظات": "Notes", "ملحوظة": "Note", "ملخص السنة": "Year summary", "ملخص بتكلفة معايرة الأجهزة التي وصلت شهاداتها خلال العام (إجمالي": "Summary of calibration cost for devices whose certificates arrived during the year (total", "ملخص تكلفة المعايرة": "Calibration cost summary", "ملخص تكلفة المعايرة لسنة": "Calibration cost summary for year", "ملخص حسب النوع": "Summary by type", "من": "from", "من شهر": "From month", "موجود في": "exists in", "نرجو من سيادتكم إرسال باقي الشهادات الخاصة بالأجهزة التالية والتي تم تنفيذ معايرتها ولم تصل شهاداتها حتى الآن (إجمالي": "Kindly send the remaining certificates for the following devices, which were calibrated but whose certificates have not arrived yet (total", "نرجو من سيادتكم إرسال عرض سعر لمعايرة أجهزة شهر": "Kindly send a price quote for the calibration of the devices of month", "نسبة الخصم على إجمالي المبلغ المستحق": "Discount percentage on the total amount due", "نسخة": "Copy", "نسخة من": "Copy of", "نسخة من كل عرض سعر أو طلب شهادات أو تعليمة تم طباعتها أو تحميلها أو مشاركتها": "A copy of every price quote, certificate request or instruction that was printed, downloaded or shared", "نسخة منفّذة (تاريخ تنفيذ) هتتحذف": "executed copy (with execution date) will be deleted", "نظام إدارة المعايرة": "Calibration Management System", "نكمّل؟": "Continue?", "نهائياً؟": "permanently?", "نوع": "type", "نوع الجهاز (لحساب سعر المعايرة)": "Device type (to calculate calibration price)", "نوع جديد": "New type", "نوفمبر": "November", "هذا الإجراء لا يمكن التراجع عنه": "This action cannot be undone", "هذا الحقل مخصص للربط بقاعدة بيانات مشتركة مستقبلاً — اتركه فارغاً إذا كنت تستخدم التخزين المحلي فقط": "This field is reserved for connecting to a shared database in the future — leave it empty if you only use local storage", "هذه الأجهزة تم إزالتها من التعليمة الرئيسية": "These devices were removed from the main instruction", "هيتم إرجاع": "Will be restored:", "و": "and", "وتفضلوا بقبول فائق التقدير والاحترام،،،": "Yours faithfully,", "وضع العرض للمدير — قراءة فقط": "Manager view — read only", "وضع العرض للمدير — للقراءة فقط": "Manager view — read only", "وضع المدير — قراءة فقط": "Manager mode — read only", "يجب أن يحتوي الملف على 5 أعمدة بالترتيب: القسم — الجهاز — الموقع — الشهر (رقم 1-12) — الكود": "The file must contain 5 columns in this order: Section — Device — Location — Month (number 1-12) — Code", "يحتاج متابعة": "Needs follow-up", "يحتفظ النظام بسنة واحدة سابقة فقط": "The system keeps only one previous year", "يلغي كل الترحيلات ويرجّع كل جهاز لشهره الأصلي (من غير حذف أي بيانات)": "Cancels all transfers and puts every device back in its original month (nothing is deleted)", "يناير": "January", "يوليو": "July", "يونيو": "June", "إجمالي الأجهزة المنفذة": "Executed devices total", "الأجهزة": "Devices", "الأجهزة المنفذة": "Executed devices", "المعطلة": "Faulty", "هذا الجهاز": "this device", "تنفيذ": "Execute", "تعديل": "Edit", "إضافة نوع": "Add type", "الأنواع": "Types", "ضيف": "Add", "اخرج": "Exit", "سجل": "Record", "مصدر": "Source", "هدف": "Target", "عرض الكل": "Show all", "البحث واللغات": "Search & languages", "اختر ملف Excel أو CSV أو Word": "Choose an Excel, CSV or Word file", "رفع Word": "Word upload", "منفذ": "executed", "تم قراءة": "Read", "بإجمالي": "totaling", "قبل الخصم —": "before discount —", "Word ونائب رئيس القسم": "Word & deputy head", "ألقاب التوقيع": "Signature titles", "نائب مدير تأكيد الجودة": "Deputy Quality Assurance Manager", "نائب رئيس قسم الجودة": "Deputy Head of Quality Department", "التوقيع الأيسر": "Left signature", "التوقيع الأيمن": "Right signature", "اللقب والاسم": "title and name", "اللقب": "Title", "اسم نائب رئيس قسم الجودة": "Deputy Head of Quality Department name", "الجودة": "Quality", "اللغة": "Language", "عرض أول": "Showing first"};
   const keys = Object.keys(EN).sort((a, b) => b.length - a.length);
   const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const L = '\u0621-\u064A\u066E-\u06D3';
